@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منافذ واساليب التوزيع الحديثة</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+        :root { --primary-color: #5145BA; --success-color: #28a745; --error-color: #dc3545; --bg-color: #f4f4f9; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { background: var(--primary-color); display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .container { background: white; width: 100%; max-width: 570px; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; }
+        .container.active { display: block; }
+        h2 { color: var(--primary-color); margin-bottom: 20px; text-align: center; }
+        .setting-group { margin-bottom: 20px; }
+        .group-label { display: block; margin-bottom: 10px; font-weight: bold; font-size: 0.95rem; }
+        .grid-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .chip { padding: 10px; border: 2px solid #ddd; background: white; cursor: pointer; border-radius: 8px; transition: 0.3s; text-align: center; font-weight: 500;}
+        .chip.active { border-color: var(--primary-color); background: #EEF2FF; color: var(--primary-color); font-weight: 900; }
+        input { width: 100%; padding: 12px; border: 2px solid #EDF2F7; border-radius: 12px; font-size: 1rem; margin-top: 5px; outline: none; }
+        .max-hint { display: block; font-size: 0.8rem; color: #718096; margin-top: 5px; }
+        .start-btn { width: 100%; padding: 15px; background: var(--primary-color); color: white; border: none; border-radius: 15px; font-size: 1.1rem; font-weight: 700; cursor: pointer; margin-top: 20px; }
+        .question-block { margin-bottom: 25px; }
+        .question-text { font-size: 1.2rem; margin-bottom: 20px; color: #444; font-weight: bold; line-height: 1.4; }
+        .option-item { padding: 14px; border: 2px solid #EDF2F7; margin-bottom: 10px; border-radius: 12px; cursor: pointer; }
+        .option-item.correct { background: #C6F6D5; border-color: #48BB78; color: #22543D; }
+        .option-item.incorrect { background: #FED7D7; border-color: #F56565; color: #742A2A; }
+        .option-item.selected-temp { border-color: var(--primary-color); background: #EBF4FF; }
+        .locked { pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="setup-screen" class="container active">
+        <h2>منافذ واساليب التوزيع الحديثة</h2>
+        <div class="setting-group">
+            <span class="group-label">اختر القسم:</span>
+            <div class="grid-options" id="category-selector">
+                <button class="chip active" data-value="all">المنهج كامل</button>
+                <button class="chip" data-value="drmb">اسئلة د محمد باغة</button>
+                <button class="chip" data-value="drmt">اسئلة د مجد طايل</button>
+
+            </div>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">نظام الأسئلة:</span>
+            <div class="chip-grid" id="order-selector">
+                <button class="chip active" data-value="fixed">ثابت (كل اسئلة القسم المختار)</button>
+                <button class="chip" data-value="random">ترتيب عشوائى (ادخل عدد الاسئلة)</button>
+            </div>
+        </div>
+        <div id="num-section" class="setting-group" style="display: none;">
+            <span class="group-label">العدد:</span>
+            <input type="number" id="num-input">
+            <span class="max-hint" id="max-label"></span>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">النمط:</span>
+            <div class="chip-grid" id="mode-combined">
+                <button class="chip active" data-value="exam_all">اختبار (كل الاسئلة فى ورقة واحدة)</button>
+                <button class="chip" data-value="study_one">مذاكرة (عرض سؤال بسؤال)</button>
+            </div>
+        </div>
+        <button class="start-btn" onclick="initQuiz()">ابدأ المراجعة</button>
+    </div>
+
+    <div id="quiz-screen" class="container">
+        <div id="quiz-content"></div>
+        <button id="submit-btn" class="start-btn" style="display:none" onclick="handleFullSubmit()">إنهاء</button>
+        <button id="next-btn" class="start-btn" style="display:none" onclick="nextQuestion()">التالي</button>
+        <p id="q-counter" style="text-align:center; margin-top:10px;"></p>
+    </div>
+
+    <div id="result-screen" class="container">
+        <h2 id="res-title">النتيجة</h2>
+        <p id="res-msg" style="text-align:center; font-size:1.5rem;"></p>
+        <div id="mistakes-report"></div>
+        <button class="start-btn" onclick="location.reload()">العودة</button>
+    </div>
+
+    <script>
+        const db = [{"cat":"drmb","q":"التسويق عملية اجتماعية تشمل أنشطة تسهل تبادل السلع والخدمات بين الأفراد والمؤسسات.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يمكن للمسوقين توليد الحاجات البيولوجية أو العاطفية الفطرية لدى البشر.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تعكس الرغبات الطرق المفضلة لدى الفرد لتلبية حاجاته الأساسية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يشتري المستهلكون في الحقيقة المنتجات بحد ذاتها وليس المنافع التي توفرها.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تكلفة جذب مستهلك جديد عادةً ما تكون أعلى من تكلفة الإبقاء عليه.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يتكون السوق من أفراد وشركات يفتقرون للموارد المالية طالما لديهم الرغبة في الشراء.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يمكن إلغاء الوسطاء، ولكن لا يمكن إلغاء وظائفهم في عملية التبادل.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يبيع تجار الجملة السلع مباشرة إلى المستهلكين النهائيين لاستخدامهم الشخصي.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يقتصر دور التحليل البيئي على معالجة المشكلات التشغيلية اليومية قصيرة الأجل فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يمثل عرض المنتج، والسعر، والترويج، والمكان عناصر المزيج التسويقي الأربعة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"خطة التسويق هي وثيقة مكتوبة ومفصلة ترشد الأهداف والأنشطة وتوزيع الموارد.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يقتصر التسويق على الشركات الكبرى ذات الأقسام التسويقية التقليدية فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تمثل الخدمة نشاطاً أو فائدة غير محسوسة أساساً ولا تفضي إلى ملكية غرض.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تتعارض الرقابة الداخلية على مهام التسويق من قبل شركة واحدة مع مفهوم التكامل الرأسي.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تُستبعد خطط الطوارئ تماماً من محتويات خطة التسويق الاستراتيجية لتجنب التشتت.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تتصف الشركات الموجهة بالسوق بتنسيق أنشطتها حول إرضاء حاجات العملاء.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يعني مفهوم التسويق محاولة إرضاء جميع حاجات العملاء بغض النظر عن التكلفة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"الركود الاستراتيجي هو الاستمرار التلقائي لاستراتيجيات نجحت سابقاً رغم تغير الظروف.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تتضمن الاستراتيجية الجيدة خمس مكونات أساسية، من بينها النطاق والأهداف والتكامل.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تركز استراتيجية المؤسسة بشكل أساسي على عناصر المزيج التسويقي لمنتج واحد.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تركز استراتيجية التسويق على توزيع موارد التسويق ونشاطاته ضمن سوق محددة لمنتج ما.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يُنصح بتحديد رسالة المنظمة استناداً إلى المنتجات أو التكنولوجيا الحالية فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تشمل البيئة الخارجية العامة التطورات الديموغرافية والاقتصادية والتكنولوجية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تندرج التطورات السياسية القانونية والاجتماعية الثقافية ضمن البيئة الخارجية للشركة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تُصنف أنشطة وقدرات المنافسين ضمن البيئة التنافسية المباشرة وليس الاقتصادية الكلية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تتسم بيئة السوق والمنافسة في معظم الصناعات بالثبات التام وعدم التغير عبر الزمن.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يرشد تحليل البيئة الخارجية عملية إعداد خطة التسويق الاستراتيجي وتكييفها.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تسمح وحدة الأسواق العالمية بتطبيق نفس البرنامج التسويقي حرفياً دون مراعاة الفروق الثقافية والقانونية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"لا تتأثر القرارات التسويقية إطلاقاً بالتغيرات الاقتصادية أو التكنولوجية المحيطة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يساعد المسح المستمر للبيئة على اكتشاف الفرص وتفادي التهديدات في السوق.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"قنوات التوزيع هي شبكات من الشركات المتخصصة والوسطاء لتسهيل تبادل السلع والخدمات.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يؤدي الاستغناء عن الوسطاء في القناة التوزيعية إلى اختفاء وظائفهم التسويقية تلقائياً.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يملك تجار الجملة السلع التي يبيعونها ويبيعونها غالباً لتجار التجزئة والمستهلكين الصناعيين.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يمتلك الوسطاء الوكلاء ملكية قانونية للسلع التي يبيعونها مقابل عمولة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يبيع تجار التجزئة السلع والخدمات مباشرة إلى المستهلكين النهائيين.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تُعد وكالات الإعلان وشركات أبحاث التسويق من وكالات التسهيل.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يمثل التكامل الرأسي قيام شركة واحدة وموظفيها بمعظم أنشطة التسويق والتوزيع داخلياً.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يُعد التصنيع حسب الطلب بحد ذاته تكاملاً رأسياً شاملاً حتى دون سيطرة الشركة على مراحل التوزيع.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يقلل وجود الوسطاء من عدد التبادلات الضرورية ليحصل المستهلك على احتياجاته.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يؤدي تعدد الوسطاء في النظام الاقتصادي إلى إضعاف كفاءة التبادل وزيادة تعقيده.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يحقق تخصص اليد العاملة واقتصاديات القياس كفاءة وظيفية في النظام التسويقي.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تزيد فائدة المنتج لدى العميل عند شرائه في مكان مناسب يُعرف بالمنفعة الزمنية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تتحقق المنفعة الزمنية عندما يكون المنتج متاحاً في الوقت الذي يستعد فيه المستهلك لاستخدامه.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تزيد منفعة الامتلاك من الزمن المخصص للتسوق وترفع المخاطر المرتبطة بشراء المنتج.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تشكل تكاليف التسويق والتوزيع في المتوسط نحو 50% من سعر التجزئة للسلع الاستهلاكية النمطية كقاعدة مرجعية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يمثل هامش بائع التجزئة النسبة الأكبر التي تتجاوز 90% من إجمالي تكلفة التسويق والتوزيع.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تتسم تكلفة التسويق والتوزيع للسلع الصناعية غير التقنية بأنها منخفضة نسبياً.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"نادرًا ما تُباع السلع الصناعية غير التقنية بكميات كبيرة، بل يقتصر توزيعها على عدد ضخم من المستهلكين الأفراد غير المنتظمين.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يخرج عنصر المكان (التوزيع) من نطاق العناصر الأربعة الأساسية للمزيج التسويقي.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تشمل قرارات عنصر المكان أرقام، وأنواع الوسطاء، ومستويات الجرد، والنقل.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"لا تشمل قرارات عنصر المكان أماكن التوافر أو توزيع المنتجات، حيث تقتصر على التسعير فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يعجز مدير التسويق تماماً عن التحكم في عناصر المزيج التسويقي على المدى القصير.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"غالباً ما يمتلك مدير التسويق سلطة رسمية مباشرة على الوسطاء المستقلين.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تعزز العلاقات طويلة الأمد مع أعضاء قنوات التوزيع فعالية تطبيق الاستراتيجيات التسويقية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تزيد الأنظمة الآلية لإعادة التخزين بين الموردين وتجار التجزئة من معدلات الأخطاء البشرية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تسهم أنظمة إعادة التخزين الآلية في خفض مستويات المخزون وتحسين التدفقات النقدية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يؤدي التكامل الرأسي للأمام إلى اتجاه الشركة صعوداً نحو شراء مورد.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يحدث التكامل الرأسي للخلف عندما يشتري المصنع أو يطلق متجر توزيع للبيع بالجملة أو التجزئة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يسمح التكامل الرأسي للشركة بممارسة رقابة أكبر على التسويق والتوزيع.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يقلل التكامل الرأسي من المخاطر المتعلقة بربط موارد مالية كبيرة بصناعة واحدة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"غالباً ما يحد الاستثمار المطلوب للتكامل الرأسي من العائد الإضافي على الاستثمار.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"يمكن أن تساهم مشاركة قنوات التوزيع وقوة المبيعات في تحقيق التكامل عبر الأعمال.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تتشابه جميع قرارات قنوات التوزيع للسلع المادية تماماً مع قنوات توزيع الخدمات.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"قد تفرض التباينات الدولية في البنية التحتية والثقافة تكييف قنوات التوزيع مع الظروف المحلية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"تنعدم علاقة شبكات سلسلة الموردين بمعاملات الأعمال بين المنتجين وأعضاء قنوات التوزيع.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"تعوق التحالفات مع الوسطاء قدرة الشركات على التكيف مع التغيرات البيئية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يمكن أن تساهم إعادة تصميم أنظمة الإمداد والتوزيع في خفض التكاليف التشغيلية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmb","q":"لا تُعد استراتيجية التوزيع من القرارات التكتيكية أو التسويقية، ولا تتأثر إطلاقاً برؤية السوق.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يقتصر دور التسويق في التوزيع على تحديد الأسعار دون الاهتمام بتوافر المنتج.","opts":["صح","خطأ"],"ans":1},{"cat":"drmb","q":"يعتمد نجاح قنوات التوزيع على التنسيق الفعال بين المنتجين والوسطاء والعملاء.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يعمل التوزيع على إيجاد المنفعة الزمانية من خلال توفير السلع والخدمات في الزمن المناسب للمستهلك.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"تتحقق المنفعة المكانية للتوزيع من خلال توفير السلع والخدمات في الوقت المناسب للمستهلك.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"العلاقة بين التوزيع وباقي عناصر المزيج التسويقي (المنتج، التسعير، الترويج) هي علاقة تفاعل وتأثير متبادل.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يُعد التوزيع أحد العناصر الأربعة الأساسية المكونة للمزيج التسويقي.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"تُعتبر استراتيجية التوزيع جزءاً لا يتجزأ من استراتيجية التسويق العامة للمنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"الوسيط الذي تنتقل إليه ملكية السلع التي يتعامل فيها يُسمى الوكيل أو السمسار.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"الوسيط (الموزع) الذي لا تنتقل إليه ملكية السلع التي يتعامل فيها يُسمى وكيل أو سمسار.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"تاجر التجزئة هو تاجر يتعامل أساساً مع المنظمات وتجار الجملة ويبيع لهم عادةً بكميات كبيرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"تاجر التجزئة (المفرق) هو تاجر يتعامل أساساً مع المستهلكين النهائيين ويبيع لهم بكميات صغيرة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"الوسيط هو شخص أو منظمة يؤدي أعمالاً تساعد على انسياب وتدفق السلع والخدمات من المنتجين إلى المشترين النهائيين.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يتضمن التوزيع المباشر استخدام تاجر تجزئة واحد على الأقل.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"تعتبر قناة التوزيع المباشر أقصر قنوات التوزيع.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"كلما قلت مستويات التوزيع كلما كانت قنوات التوزيع أقل طولاً.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"الخبز والفواكه واللحوم يناسبها قنوات التوزيع القصيرة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"الأجهزة الكهربائية والسجاد والمفروشات تناسبها قنوات التوزيع القصيرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"الآلات والتركيبات تناسبها قنوات التوزيع القصيرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"نظم التسويق الرأسية هي قناة توزيع تتكون من اتحاد شركتين أو أكثر في مرحلة واحدة من مراحل الإنتاج والتوزيع وبالتالي يتحقق التنسيق والتعاون بينهم.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"نظم التسويق الأفقية هي قناة توزيع تتملك فيها إحدى المنشآت باقي المنشآت وبالتالي يتحقق التنسيق والتعاون وكل المبررات بين تلك المنشآت.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"تتضمن أي قناة توزيع على الأقل: منتجاً وموزعاً وعملاء أو مستهلكين.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"نظم التسويق المتعددة هي قناة توزيع تتكون من مجموعة منشآت إنتاجية وتوزيعية مستقلة تشترك معاً من خلال التعاقد في الحصول على وفورات اقتصادية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يناسب التوزيع الكثيف السلع الميسرة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يتيح التوزيع الكثيف لمنتج السلعة السيطرة العالية على عمليات بيع وتوزيع سلعته.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يتيح التوزيع الكثيف لمنتج السلعة تغطية سوقية محدودة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"التوزيع الكثيف يوفر أقصى درجات عرض السلع مما ييسر لحد بعيد على العملاء عملية التسوق.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يناسب التوزيع الانتقائي السلع الميسرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يتيح التوزيع المحدود لمنتج السلعة التعامل مع منفذ توزيع واحد بكل منطقة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"التوزيع الكثيف يتيح لمنتج السلعة أو الخدمة حرية اختيار التعامل مع أفضل الموزعين بكل منطقة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"نطاق التوزيع يعني: تحديد عدد الموزعين عند كل مستوى من مستويات التوزيع سواء كان جملة أو تجزئة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يعتبر هامش الربح المرتفع والمساهمة في نفقات الإعلان والترويج من المحفزات الإيجابية التي تقدم للموزعين.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"تخفيض حجم المنطقة البيعية والتهديد بإنهاء العلاقة من المحفزات السلبية التي تستخدم مع الموزعين ذوي الأداء غير المرضي.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"عادةً ما تختار الشركة الإنتاجية قناة التوزيع الأقل تكلفة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"الاعتماد على المعيار الرقابي يعني قيام المنشأة الإنتاجية باختيار قناة التوزيع التي تحقق أكبر مبيعات.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"تستخدم المنشآت الإنتاجية الحوافز الإيجابية لحث الموزعين على أداء أعمالهم على الوجه الأمثل.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"تقوم الشركات الإنتاجية بالاتفاق الشفهي مع الموزعين على شروط البيع ومسؤولياتهم البيعية والترويجية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"الاعتماد على معيار التكييف يعني قيام الشركة الإنتاجية باختيار منفذ (منافذ) التوزيع التي تحقق لها السيطرة على السوق وعلى عمليات البيع والتوزيع.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"تحديد نطاق التوزيع يعني تحديد نوع الوسطاء في كل مستوى من مستويات التوزيع.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"تحديد نوع الوسطاء بقناة التوزيع أمر غير ضروري عند اختيار قناة التوزيع.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يتم تحديد الاحتياجات لدى الموزعين من السلع تامة الصنع بواسطة إدارة المبيعات أو وحدة مراقبة المخزون.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يُمرر طلب الشراء على إدارة المخازن للتأكد من أن الأصناف المطلوبة متوفرة بالحد المناسب.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"تستخدم إدارة الشراء نموذجاً يسمى \"طلب عطاء\" لدراسة عروض الشركات الإنتاجية واختيار أنسبها.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يُحرر أمر التوريد من أصل وصورة واحدة فقط تُحفظ في إدارة المشتريات.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"عند وصول أمر الشراء إلى المنشأة المنتجة، يُرسل مباشرة إلى إدارة المخازن للتنفيذ قبل فحص الائتمان.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"في حال كان المركز المالي للعميل لا يسمح، يقوم قسم الائتمان برفض الأمر.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يختص قسم اللف والحزم بمراجعة مفردات الطلبية المنصرفة ومطابقتها بالبيانات الواردة في أمر التوريد.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يقوم قسم الشحن بتجهيز الفواتير وإرسال أصل الفاتورة للعميل.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يختلف عدد صور الفواتير المستخرجة من منشأة لأخرى، فقد يكون صورتين في بعض الحالات وقد يصل إلى عشر صور أحياناً.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"من جوانب تحسين نظم إمداد الموزعين العمل على زيادة حجم المخزون لديهم لضمان توفر السلع.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يمثل المخزون السلعي في شركات التوزيع (الجملة والتجزئة) حوالي 90% من أصولها المتداولة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يمكن لنظام الإمداد تحقيق هدفي تعظيم الخدمات المقدمة للعملاء وخفض التكلفة إلى أدنى حد ممكن في آنٍ واحد.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يُعرف مخزون الأمان بالحد الأقصى للمخزون أو المخزون الاستراتيجي.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يرتبط حجم مخزون الأمان بعلاقة عكسية مع مستوى الخدمة المطلوب أداؤها للعملاء.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"حد الطلب هو مستوى المخزون الذي عنده يتم البدء في اتخاذ إجراءات طلب شراء أو توريد طلبية جديدة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"العلاقة بين حجم الطلبية المشتراة وتكلفة الاحتفاظ بالمخزون هي علاقة عكسية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"تكلفة أمر التوريد تكون ثابتة بالنسبة للطلبية الواحدة بصرف النظر عن مقدار الوحدات المشتراة فيها.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"العلاقة بين تكلفة إجراءات التوريد وحجم الطلبية المشتراة هي علاقة عكسية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"تتحقق الكمية الاقتصادية للطلب عند نقطة تقاطع منحنى تكلفة إجراءات التوريد مع منحنى تكلفة الاحتفاظ بالمخزون.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يُحسب الحد الأقصى للمخزون من خلال طرح مخزون الأمان من الكمية الاقتصادية للطلب.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يؤدي انخفاض حجم المخزون عن اللازم إلى استفادة المنشأة من خصم الكمية عند الشراء.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يعتمد نظام التصنيف الثلاثي (ABC) في الرقابة على المخزون على مبدأ \"باريتو\".","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"تمثل أصناف المجموعة (ج) في نظام التصنيف الثلاثي حوالي 70% من قيمة المخزون و10% من عدد الأصناف.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يُعد الجرد الدوري بديلاً يغني عن القيام بالجرد المفاجئ في المخازن.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يجب أن يتضمن الجرد كل شيء داخل المخازن بما في ذلك الخردة والعادم والبضاعة تحت الفحص.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"قيام الشركة المنتجة باختيار الموزعين والتعاقد معهم وتحفيزهم يضمن بالضرورة أن يكون أداؤهم مطابقاً لما هو متوقع.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"من معايير تقييم أداء منافذ التوزيع تحقيق الحصص البيعية المحددة ومعالجة السلع المعيبة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"في إجراءات تقييم الموزع يتم تحديد الأهمية النسبية لمعايير التقييم بحيث يكون مجموع درجات المعايير 100 درجة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"يُحسب الأداء الفعلي للموزع لكل معيار عن طريق جمع الأهمية النسبية مع درجة تقييم الأداء الفعلي.","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"يُحسب الأداء الفعلي الإجمالي للموزع لكل المعايير بجمع درجات الأداء الفعلي لكل معيار على حدة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"إذا حصل الموزع على درجة تقييم أقل من 50 درجة فإن أداءه يُصنف بأنه \"مقبول\".","opts":["صح","خطأ"],"ans":1},{"cat":"drmt","q":"إذا حصل الموزع على درجة تقييم من 75 لأقل من 85 درجة فإن أداءه يُصنف بأنه \"جيد جداً\".","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"إذا حصل الموزع على درجة تقييم من 85 درجة فأكثر فإن أداءه يُصنف بأنه \"ممتاز\".","opts":["صح","خطأ"],"ans":0},{"cat":"drmt","q":"من القرارات المترتبة على تقييم الموزعين: مكافأة الموزع الجيد الأداء، وإعادة النظر في هيكل وسياسة التوزيع أو أسلوب اختيار وتحفيز ومتابعة الموزعين.","opts":["صح","خطأ"],"ans":0}];
+        let state = { category: "all", order: "fixed", mode: "exam", view: "all", questions: [], score: 0, currentIdx: 0, mistakes: [] };
+
+        function updateMaxHint() {
+            const pool = (state.category === 'all') ? db : db.filter(q => q.cat === state.category);
+            document.getElementById('max-label').textContent = "المتاح: " + pool.length;
+            document.getElementById('num-input').max = pool.length;
+            document.getElementById('num-input').value = pool.length;
+        }
+
+        document.querySelectorAll('.chip').forEach(btn => {
+            btn.onclick = function() {
+                this.parentElement.querySelector('.active').classList.remove('active');
+                this.classList.add('active');
+                const val = this.dataset.value;
+                const pid = this.parentElement.id;
+                if(pid === 'category-selector') { state.category = val; updateMaxHint(); }
+                if(pid === 'order-selector') { 
+                    state.order = val; 
+                    document.getElementById('num-section').style.display = (val === 'random') ? 'block' : 'none';
+                    updateMaxHint();
+                }
+                if(pid === 'mode-combined') {
+                    state.mode = val.includes('exam') ? 'exam' : 'study';
+                    state.view = val.includes('all') ? 'all' : 'one';
+                }
+            };
+        });
+        updateMaxHint();
+
+        function initQuiz() {
+            let pool = (state.category === 'all') ? [...db] : db.filter(q => q.cat === state.category);
+            let num = (state.order === 'fixed') ? pool.length : (parseInt(document.getElementById('num-input').value) || pool.length);
+            if(state.order === 'random') pool.sort(() => Math.random() - 0.5);
+            state.questions = pool.slice(0, num);
+            document.getElementById('setup-screen').classList.remove('active');
+            document.getElementById('quiz-screen').classList.add('active');
+            if(state.view === 'all') renderAll(); else showOne();
+        }
+
+        function renderAll() {
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '';
+            state.questions.forEach((q, idx) => {
+                const block = document.createElement('div');
+                block.className = 'question-block';
+                block.innerHTML = '<div class="question-text">'+(idx+1)+'. '+q.q+'</div>';
+                const optsDiv = document.createElement('div');
+                q.opts.forEach((opt, oIdx) => {
+                    const div = document.createElement('div');
+                    div.className = 'option-item'; div.textContent = opt;
+                    div.onclick = () => {
+                        if(optsDiv.classList.contains('locked')) return;
+                        if(state.mode === 'study') {
+                            optsDiv.classList.add('locked');
+                            if(oIdx === q.ans) div.classList.add('correct');
+                            else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); }
+                        } else {
+                            optsDiv.querySelectorAll('.option-item').forEach(s => s.classList.remove('selected-temp'));
+                            div.classList.add('selected-temp');
+                        }
+                        q.userAns = oIdx;
+                    };
+                    optsDiv.appendChild(div);
+                });
+                block.appendChild(optsDiv);
+                cont.appendChild(block);
+            });
+            document.getElementById('submit-btn').style.display = 'block';
+        }
+
+        function showOne() {
+            const q = state.questions[state.currentIdx];
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '<div class="question-text">'+q.q+'</div><div id="opts"></div>';
+            document.getElementById('q-counter').textContent = 'سؤال ' + (state.currentIdx+1) + ' من ' + state.questions.length;
+            q.opts.forEach((opt, i) => {
+                const div = document.createElement('div');
+                div.className = 'option-item'; div.textContent = opt;
+                div.onclick = () => {
+                    const optsDiv = document.getElementById('opts');
+                    if(optsDiv.classList.contains('locked')) return;
+                    optsDiv.classList.add('locked');
+                    if(i === q.ans) { div.classList.add('correct'); state.score++; }
+                    else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); state.mistakes.push({q:q.q, a:q.opts[q.ans]}); }
+                    document.getElementById('next-btn').style.display = 'block';
+                };
+                document.getElementById('opts').appendChild(div);
+            });
+        }
+
+        function nextQuestion() {
+            state.currentIdx++;
+            if(state.currentIdx < state.questions.length) { showOne(); document.getElementById('next-btn').style.display='none'; }
+            else showResult();
+        }
+
+        function handleFullSubmit() {
+            if(state.mode === 'exam') {
+                state.score = 0; state.mistakes = [];
+                state.questions.forEach(q => {
+                    if(q.userAns === q.ans) state.score++;
+                    else state.mistakes.push({q:q.q, a:q.opts[q.ans]});
+                });
+            }
+            showResult();
+        }
+
+        function showResult() {
+            document.getElementById('quiz-screen').classList.remove('active');
+            document.getElementById('result-screen').classList.add('active');
+            document.getElementById('res-msg').textContent = state.score + " / " + state.questions.length;
+            const report = document.getElementById('mistakes-report');
+            report.innerHTML = state.mistakes.map(m => '<div style="background:#FFF5F5; padding:10px; margin-bottom:10px; border-radius:8px; border-right:4px solid #F56565"><b>س:</b> '+m.q+'<br><span style="color:green"><b>الصح:</b> '+m.a+'</span></div>').join('');
+        }
+    </script>
+</body>
+</html>
