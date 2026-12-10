@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة الموارد البشرية الدولية</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+        :root { --primary-color: #5145BA; --success-color: #28a745; --error-color: #dc3545; --bg-color: #f4f4f9; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { background: var(--primary-color); display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .container { background: white; width: 100%; max-width: 570px; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; }
+        .container.active { display: block; }
+        h2 { color: var(--primary-color); margin-bottom: 20px; text-align: center; }
+        .setting-group { margin-bottom: 20px; }
+        .group-label { display: block; margin-bottom: 10px; font-weight: bold; font-size: 0.95rem; }
+        .grid-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .chip { padding: 10px; border: 2px solid #ddd; background: white; cursor: pointer; border-radius: 8px; transition: 0.3s; text-align: center; font-weight: 500;}
+        .chip.active { border-color: var(--primary-color); background: #EEF2FF; color: var(--primary-color); font-weight: 900; }
+        input { width: 100%; padding: 12px; border: 2px solid #EDF2F7; border-radius: 12px; font-size: 1rem; margin-top: 5px; outline: none; }
+        .max-hint { display: block; font-size: 0.8rem; color: #718096; margin-top: 5px; }
+        .start-btn { width: 100%; padding: 15px; background: var(--primary-color); color: white; border: none; border-radius: 15px; font-size: 1.1rem; font-weight: 700; cursor: pointer; margin-top: 20px; }
+        .question-block { margin-bottom: 25px; }
+        .question-text { font-size: 1.2rem; margin-bottom: 20px; color: #444; font-weight: bold; line-height: 1.4; }
+        .option-item { padding: 14px; border: 2px solid #EDF2F7; margin-bottom: 10px; border-radius: 12px; cursor: pointer; }
+        .option-item.correct { background: #C6F6D5; border-color: #48BB78; color: #22543D; }
+        .option-item.incorrect { background: #FED7D7; border-color: #F56565; color: #742A2A; }
+        .option-item.selected-temp { border-color: var(--primary-color); background: #EBF4FF; }
+        .locked { pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="setup-screen" class="container active">
+        <h2>إدارة الموارد البشرية الدولية</h2>
+        <div class="setting-group">
+            <span class="group-label">اختر القسم:</span>
+            <div class="grid-options" id="category-selector">
+                <button class="chip active" data-value="all">المنهج كامل</button>
+                <button class="chip" data-value="drsg">اسئلة د سيد جاد</button>
+                <button class="chip" data-value="dra">اسئلة د احمد عزمى</button>
+
+            </div>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">نظام الأسئلة:</span>
+            <div class="chip-grid" id="order-selector">
+                <button class="chip active" data-value="fixed">ثابت (كل اسئلة القسم المختار)</button>
+                <button class="chip" data-value="random">ترتيب عشوائى (ادخل عدد الاسئلة)</button>
+            </div>
+        </div>
+        <div id="num-section" class="setting-group" style="display: none;">
+            <span class="group-label">العدد:</span>
+            <input type="number" id="num-input">
+            <span class="max-hint" id="max-label"></span>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">النمط:</span>
+            <div class="chip-grid" id="mode-combined">
+                <button class="chip active" data-value="exam_all">اختبار (كل الاسئلة فى ورقة واحدة)</button>
+                <button class="chip" data-value="study_one">مذاكرة (عرض سؤال بسؤال)</button>
+            </div>
+        </div>
+        <button class="start-btn" onclick="initQuiz()">ابدأ المراجعة</button>
+    </div>
+
+    <div id="quiz-screen" class="container">
+        <div id="quiz-content"></div>
+        <button id="submit-btn" class="start-btn" style="display:none" onclick="handleFullSubmit()">إنهاء</button>
+        <button id="next-btn" class="start-btn" style="display:none" onclick="nextQuestion()">التالي</button>
+        <p id="q-counter" style="text-align:center; margin-top:10px;"></p>
+    </div>
+
+    <div id="result-screen" class="container">
+        <h2 id="res-title">النتيجة</h2>
+        <p id="res-msg" style="text-align:center; font-size:1.5rem;"></p>
+        <div id="mistakes-report"></div>
+        <button class="start-btn" onclick="location.reload()">العودة</button>
+    </div>
+
+    <script>
+        const db = [{"cat":"drsg","q":"تتميز الشركات العابرة بأنها تدير عملياتها في أكثر من دولة بطريقة لا مركزية بوضع استراتيجية منفصلة لكل فرع.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تستطيع الشركات متعددة الجنسيات حماية نفسها من مخاطر انخفاض الأداء في السوق المحلي عبر التنويع الدولي.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تتغلب الشركات متعددة الجنسيات على العوائق الجمركية من خلال خدمة الأسواق الأجنبية عبر الإنتاج داخل تلك الأسواق.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"توجد استراتيجية مثلى واحدة ثابتة لإدارة الموارد البشرية تصلح لكل الشركات متعددة الجنسيات في كل الظروف.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"يُعد التدريب النمطي مصمماً خصيصاً لمواجهة احتياجات فرع بعينه أو اختلاف ثقافي محلي محدد.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"يُفضل تعيين مديرين من الدولة الأم عند البدء في إنشاء فرع جديد أو في المستويات الإدارية الأعلى.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"يُعد التعيين من الدولة المضيفة مناسباً في حالة اختلاف اللغة أو الثقافة أو ارتفاع تكاليف الانتقال من المركز الرئيسي.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"من أسس سياسات الأجور والحوافز المقترحة للمؤسسات العربية ربط الأجر بالإنتاج وجعل الأجر الأعلى للأقدم وليس للأكفأ.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"يُعد دعم الإدارة العليا عاملاً أساسياً لنجاح جهود تغيير الثقافة والهياكل وتدريب التنوع.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تعرف الممارسات الإيجابية بأنها سياسات تهدف إلى توفير فرص عمل عادلة ومتساوية للمؤهلين دون تمييز أو محاباة.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تُعد برامج التوازن بين العمل والأسرة مجرد رفاهية إدارية لا تؤثر على قدرة المنظمة التنافسية أو جذب المواهب.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"من الأنشطة المطلوبة لإدارة التنوع الثقافي تطوير نظم إدارة الموارد البشرية للتخلص من المحاباة وتقديم برامج التعليم.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تتمتع الشركات متعددة الجنسيات بميزانية وحجم أعمال قد يفوق ميزانية عدد من الدول النامية.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"في المنظور الإسلامي يُعدّ التفاضل بين الناس على أساس النسب أو العرق أو اللون لا على أساس التقوى والعمل الصالح.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"يهدف تدريب إدراك التنوع إلى مساعدة الأفراد على إدراك حدود ثقافاتهم وتنمية مهارات الاتصال والتفاعل مع الآخرين.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تخصيص المكافآت والهدايا لفئة معينة من العاملين دون غيرهم يؤدي إلى إحباط وانسحاب الفئات الأخرى.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"يجب أن تكون عملية التغيير الثقافي عملية مستمرة ومتزامنة مع التغيير التنظيمي لضمان استمرار النتائج الإيجابية.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"إهمال الثقافة التنظيمية في أي منظمة لا يؤثر على كفاءتها ولا يعوق تحقيق أهدافها طالما توافرت الموارد المالية.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"تعكس الترتيبات المادية مثل توزيع المكاتب والتجهيزات وأماكن استقبال العملاء جزءاً واضحاً من ثقافة المنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تفشل معظم مبادرات التغيير التنظيمي غالباً بسبب تجاهل ربط التغيير في العمليات والأنظمة بالثقافة التنظيمية.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"يؤدي الإطار الثقافي المناسب للمنظمة إلى زيادة معدلات دوران العمل وبطء الاستجابة لقرارات الإدارة العليا.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"يجب أن تتكامل وتنسجم الثقافات الفرعية للأقسام والإدارات في إطار الثقافة الأساسية أو الكلية على مستوى المنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"توجد علاقة عكسية بين استراتيجية المنظمة وثقافتها، حيث لا تؤثر الثقافة في فاعلية الاستراتيجيات المطلوبة.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"تساهم الشخصيات البطولية والقيادات في بناء وتدعيم ثقافة المنظمة من خلال وضع معايير تحفيز العاملين وحماية جودة المنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"يُقصد بالسقف الزجاجي الحواجز غير المرئية التي تمنع النساء والأقليات من الوصول إلى مناصب الإدارة العليا.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"من العوائد الناتجة عن الاهتمام بالتنوع تعزيز التوظيف والاحتفاظ بالعاملين وزيادة الإبداع والتكيف وتحسين التفاعل مع السوق.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تقتصر معايير قياس وتقييم فاعلية التغيير الثقافي على معدلات خفض التكاليف فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"تستند الثقافة الأحادية إلى قبول طريقة واحدة فقط لأداء الأعمال وتفترض وجود موظف مثالي واحد.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"من تكاليف إهمال التنوع انخفاض الإنتاجية وتشويه سمعة المنظمة وارتفاع التكاليف المالية نتيجة دوران العمل والغياب.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تتشابه ثقافة المنظمة في جوهرها مع الثقافة العامة لأنها تعني بالقيم والمعتقدات والفهم المشترك بين أعضاء المنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تقع مسؤولية التغيير الثقافي بالكامل على عاتق أخصائي الموارد البشرية وحدهم دون مشاركة الإدارة العليا أو باقي المديرين.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"يعمل الحائط الزجاجي كمعوق يحجز الخبرة في مسارات معينة ويحد من التحرك الجانبي أو التقدم الرأسي للنساء والأقليات.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تتمثل تحديات الميزة التنافسية للشركات متعددة الجنسيات في عوامل الإنتاج والطلب والصناعات المدعمة واستراتيجية الشركة.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"يمكن أن تسهم العلاقات العاطفية والودية غير الرومانسية بين الزملاء في تخفيف التوتر ودعم تماسك العمل إذا أُديرت بإيجابية.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"أدى التحول في بيئة العمل العالمية والتغيرات الديموغرافية إلى زيادة نسبة العاملين البيض في الشركات الأمريكية.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"تتبع الشركات متعددة الجنسيات أنظمة لمنع الازدواج الضريبي لمواجهة خضوع العاملين للضرائب في الدولة المضيفة والدولة الأم.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تعتمد سياسات الاختيار والتعيين المقترحة في البيئة العربية على التخطيط طويل الأجل وتسويق المنظمة للمتقدمين.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تواجه سياسات الأجور في الشركات متعددة الجنسيات تعارضاً بين جذب أفضل الكفاءات وتخفيض تكاليف الأجور لزيادة الأرباح.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تقتصر التقاليد والشعائر داخل المنظمة على المناسبات الدينية فقط ولا تشمل الممارسات اليومية أو فرق العمل.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"تعد خدمة المستهلك معياراً أساسياً لقياس ثقافة المنظمات الخدمية الناجحة.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تمثل رسالة المنظمة الهدف الأساسي لها الذي يوضح ماذا تفعل وما هي عقيدتها التي تؤمن بها.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"يقتصر التكيف مع الاحتياجات الخاصة للعاملين على تقديم جداول عمل مرنة فقط دون النظر للرعاية الصحية أو التعليمية.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"من توقعات العملاء تجاه المنظمات الخدمية الدقة والالتزام بالمواعيد والاهتمام والجدارة والتكامل وخدمات ما بعد البيع والتميز.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"في استراتيجية تقييم الأداء الداعمة للتغيير الثقافي يُفضل أن تقتصر المعايير على الأداء الفردي فقط دون اعتبار لأداء فريق العمل.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"من استراتيجيات تخفيف مشاكل العودة للمركز الرئيسي الحفاظ على وظيفة العامل قبل نقله وزيادة العائد والسلطات عند عودته.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"من الاعتقادات الخاطئة التي تسبب تجاهل التغيير الثقافي القول بأن التدريب يساوي التغيير الثقافي.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تعتمد معظم الشركات متعددة الجنسيات على اللامركزية المطلقة في الإدارة وتلغي أي تكامل رأسي مع المركز الرئيسي.","opts":["صح","خطأ"],"ans":1},{"cat":"drsg","q":"في ثقافات المحيط العالي للاتصال يُعطى الأولوية لبناء العلاقات الشخصية والثقة قبل الدخول في الصفقات والمعلومات.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"تعني الشاشة الثقافية وضع مكونات الثقافة في شكل جدول لتحديد المكونات المطلوب التركيز عليها وتعديلها عند إحداث تغيير في نشاط معين.","opts":["صح","خطأ"],"ans":0},{"cat":"drsg","q":"من معوقات التحول نحو شركات عربية دولية تفشي البيروقراطية وعدم ثبات القوانين.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تسعى المنظمات المعاصرة إلى مواكبة التطورات السريعة لمواجهة تحديات منها تعدد وتنامي الأهداف وندرة الموارد.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"حظي موضوع المواطنة التنظيمية باهتمام باحثي الإدارة لتأثيره الحيوي على التماسك والتفاعل الإيجابي بين أعضاء التنظيم.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"أشار Barnard إلى أن استعداد الأفراد للمساهمة في الجهود التعاونية يقتصر على أداء المهام الرسمية فقط دون الحاجة للحفاظ على المنظمة.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تُعد الموارد البشرية من أهم الموارد التي تمتلكها منظمات الأعمال لتحقيق التميز التنظيمي وتحسين المركز التنافسي.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يُقصد بالامتثال العام سلوكاً إجبارياً مفروضاً بنص الوظيفة مثل حضور الاجتماعات وعدم المغادرة المبكرة.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تُعبر المشاركة التنظيمية عن الاهتمام بالشؤون التنظيمية وفق المعايير المثالية ومن صورها تبادل الأفكار مع الآخرين.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"أشارت الدراسات إلى وجود إجماع تام دون أي تناقض حول قوة العلاقة الإيجابية بين الالتزام الوظيفي وسلوك المواطنة التنظيمية.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تُعدّ الموارد البشرية مصدرًا للتعلم والإبداع والابتكار لأنها من أهم العوامل الاستراتيجية المساهمة في إنجاز الأهداف التنظيمية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يختار الموظفون الصمت أحيانًا بسبب خوفهم من التوبيخ أو معاقبة المراقبين أو حتى الفصل من العمل.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تُعدّ المؤسسات في الآونة الأخيرة قائمة بشكل رئيسي على المعرفة وتحاول الاستفادة من رأس المال الفكري للمنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"عندما يفضل معظم الموظفين التزام الصمت بخصوص شؤون المنظمة يتحول الصمت إلى سلوك جماعي يُعرف بالصمت التنظيمي.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"قد يفسّر المسؤولون في الإدارة العليا صمت الموظفين أحيانًا على أنه علامة للنجاح والاتفاق الاجتماعي.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يُعدّ عامل الخوف من أقل العوامل شيوعًا في إثارة الصمت وينقسم إلى خوف الموظفين وخوف المسؤولين.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يقتصر الضرر الناتج عن صمت الموظفين على المنظمة وحدها ولا يمسّ الموظفين أنفسهم بأي آثار سلبية.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تساعد العدالة الإجرائية في خلق الثقة وتوفير السياقات الإيجابية للموظفين للتحدث وكسر ثقافة الصمت.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"ينبغي على الإدارة العليا عند معالجة السياسات والهياكل التنظيمية العمل على إقصاء الموظفين من اتخاذ القرار لتجنب المعارضة.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يعتمد الاتجاه التقليدي (الكلاسيكي) في تحديد الموهبة على نسبة الذكاء المرتفعة بوصفها معياراً رئيسياً ووحيداً.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يستند الاتجاه الحديث في تعريف الموهبة إلى الأداء المتميز في البعد الأكاديمي فقط دون أي أبعاد أخرى.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"ظهر ما يسمى بحرب المواهب وتنامى في القرن الحادي والعشرين استجابةً لظروف وتغيرات سوق العمل والتوجه نحو العولمة.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"كان سلاح الجيل الأول في تطور إدارة المواهب البشرية هو رأس المال وكلمة السر لديه هي قنوات التوزيع.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تُقاس إدارة المواهب البشرية من خلال أبعاد تشمل اكتشاف الموهبة البشرية واستقطابها وتدريبها وتطويرها والاحتفاظ بالمواهب.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يُقصد بتفويض السلطة النقل الدائم للصلاحيات من المستويات التنظيمية الأدنى إلى الأعلى لأداء مهمة محددة.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"من مزايا التفويض أنه يتيح مبدأ الإدارة بالاستثناء بتفرغ المديرين للقرارات العامة وعدم انشغالهم بأمور روتينية غير هامة.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يُعد تفويض السلطة من قبيل الحوافز المادية المباشرة فقط ولا يؤثر على الروح المعنوية أو الشعور بالانتماء للعاملين.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"من مؤشرات الحاجة إلى التفويض رجوع المرؤوسين إلى المدير في كل كبيرة وصغيرة وجمود العمل وأدائه بطريقة آلية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تمكين العاملين عملية نسبية وليست مطلقة ويجب أن تُمنح بالتدريج وبالقدر المناسب في الوقت المناسب.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يهدف التمكين إلى تحقيق هدف اقتصادي من وجهة نظر المنظمة فقط ولا يرتبط بالجوانب الإنسانية أو السلوكية للأفراد.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يُعد تمكين العاملين امتداداً وتطوراً طبيعياً لتفويض السلطة في الفكر الإداري الحديث.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"من مزايا تمكين العاملين أنه يدعم نظام المعلومات ويُدعم من خلاله بالتغذية المرتدة، وكأنه بمثابة نظام خبرة.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"من القواعد والمبادئ التي تحكم التمكين الفعال أنه عملية مطلقة تصلح في جميع الظروف.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يعتمد التمكين على المجازفة والمخاطرة من قبل الإدارة العليا وقد يتطلب نظاماً للانضباط يجمع بين التشجيع والمساءلة.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يهدف نموذج توازن النتائج إلى استخدام المعلومات لمعاقبة الأفراد والتركيز على النتائج السلبية في الأجل الطويل فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"في ظل التمكين يُفضل الإبقاء على التصميم التقليدي للوظائف القائم على التخصص الضيق بدلاً من التداخل الوظيفي.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"من عوامل نجاح التمكين ربط أهداف المنظمة بأهداف الأفراد والجماعات وفرق العمل وبناء التمكين ضمن التصميم الوظيفي.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تُعد المشاركة مطلب لتحقيق الديمقراطية الصناعية كما تسعى إلى تقليل الشعور بالاغتراب الاجتماعي لدى العاملين.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تقتصر المشاركة على المشاركة الداخلية داخل المنظمة ولا تشمل المشاركة الخارجية مع النقابات العمالية.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"ذكر مصطلح جودة الحياة الوظيفية في بداية الخمسينات وكان يركز في أمريكا على زيادة الأجور المباشرة فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"أدت النتائج السلبية لتخفيض العمالة كاتجاه لترشيد التكاليف إلى زيادة رضا العاملين وتراجع شعورهم بالقلق والتوتر.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تُعد جودة الحياة الوظيفية عمليات منظمة ومستمرة لا تقتصر على إدارة الموارد البشرية فقط.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تتطلب برامج جودة الحياة الوظيفية لنجاحها المرور بسبع مراحل تبدأ بإدراك الحاجة للمفهوم وتنتهي بالتصحيح والدعم المستمر.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تقتصر عملية تنفيذ برامج جودة الحياة الوظيفية على المديرين التنفيذيين وحدهم.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تؤدي برامج جودة الحياة الوظيفية إلى تقليل مقاومة العاملين للتغيير وتعزيز التزامهم الشخصي تجاه تطبيقه بنجاح.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يُقصد بالعميل الداخلي في سياق أهمية تطبيق برامج جودة الحياة الوظيفية المستهلك النهائي.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"لاتقتصر أهداف الذكاء الاستراتيجي على البيئة الداخلية للمنظمة فقط بل يشمل الحاجة لرصد البيئة الخارجية أو المحلية أو الدولية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يعتمد الذكاء الاستراتيجي على التخطيط طويل المدى و يجمع بين الموهبة أو المرونة أو الخيال الواسع.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يُعدّ الذكاء الاستراتيجي أداة لتوفير المعلومات بشكل كامل وشامل عن البيئة الخارجية للقيادة العليا في الوقت المناسب.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"المنظمة التي تعتمد على منتج واحد تكون فترة حياتها أطول مقارنة بالمنظمة التي تنوع في منتجاتها.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يُعد الاستقطاب الأخضر عملية استقطاب المواهب القادرة على التعايش مع البيئة المستدامة أو ذوي الياقات الخضراء.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تعكس الشراكة قدرة القائد الذكي استراتيجياً على إقامة تحالفات استراتيجية لتحقيق النجاح الاستراتيجي.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"أدت الإجراءات الاحترازية لمكافحة جائحة كورونا إلى خلق البطالة الجماعية ونقص الإمدادات الغذائية والطبية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"لتجاوز أزمة كورونا ركزت الشركات فقط على استقرار الإيرادات وأهملت صحة الموظفين وسلاسل الإمداد.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يقتصر دور إدارة الموارد البشرية في الأزمات على مرحلة الاستجابة أثناء الأزمة فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تهدف إدارة الموارد البشرية الخضراء إلى جعل ممارسات الموارد البشرية صديقة للبيئة وللتنمية المستدامة.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يؤدي تنفيذ نظم الإدارة البيئية إلى تحقيق منافع اقتصادية للمنظمات حتى لو كانت غير ملموسة.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تهتم الموارد البشرية الخضراء بتطوير المنافع الاقتصادية والاجتماعية والبيئية ونفسية الموظف والعلاقات الإيكولوجية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"توجد علاقة مزدوجة بين الاستدامة والموارد البشرية منها الاستفادة في الحفاظ على الموارد المادية وتطوير المواهب.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يقتصر تطبيق إدارة الموارد البشرية الخضراء على التوظيف فقط دون التدريب أو تقييم الأداء.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يجب قصر التدريب البيئي على صغار الموظفين فقط دون إشراك القادة والمديرين.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"توفير فرص العمل المناسبة لأبناء المجتمع وتمكينهم يؤدي إلى تقليل معدلات دوران الموظفين.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يُعد تقييم الأداء الأخضر أداة لتحديد نقاط القوة والضعف ومعالجة القصور وتضمين معايير ومؤشرات الأداء البيئي.","opts":["صح","خطأ"],"ans":0}];
+        let state = { category: "all", order: "fixed", mode: "exam", view: "all", questions: [], score: 0, currentIdx: 0, mistakes: [] };
+
+        function updateMaxHint() {
+            const pool = (state.category === 'all') ? db : db.filter(q => q.cat === state.category);
+            document.getElementById('max-label').textContent = "المتاح: " + pool.length;
+            document.getElementById('num-input').max = pool.length;
+            document.getElementById('num-input').value = pool.length;
+        }
+
+        document.querySelectorAll('.chip').forEach(btn => {
+            btn.onclick = function() {
+                this.parentElement.querySelector('.active').classList.remove('active');
+                this.classList.add('active');
+                const val = this.dataset.value;
+                const pid = this.parentElement.id;
+                if(pid === 'category-selector') { state.category = val; updateMaxHint(); }
+                if(pid === 'order-selector') { 
+                    state.order = val; 
+                    document.getElementById('num-section').style.display = (val === 'random') ? 'block' : 'none';
+                    updateMaxHint();
+                }
+                if(pid === 'mode-combined') {
+                    state.mode = val.includes('exam') ? 'exam' : 'study';
+                    state.view = val.includes('all') ? 'all' : 'one';
+                }
+            };
+        });
+        updateMaxHint();
+
+        function initQuiz() {
+            let pool = (state.category === 'all') ? [...db] : db.filter(q => q.cat === state.category);
+            let num = (state.order === 'fixed') ? pool.length : (parseInt(document.getElementById('num-input').value) || pool.length);
+            if(state.order === 'random') pool.sort(() => Math.random() - 0.5);
+            state.questions = pool.slice(0, num);
+            document.getElementById('setup-screen').classList.remove('active');
+            document.getElementById('quiz-screen').classList.add('active');
+            if(state.view === 'all') renderAll(); else showOne();
+        }
+
+        function renderAll() {
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '';
+            state.questions.forEach((q, idx) => {
+                const block = document.createElement('div');
+                block.className = 'question-block';
+                block.innerHTML = '<div class="question-text">'+(idx+1)+'. '+q.q+'</div>';
+                const optsDiv = document.createElement('div');
+                q.opts.forEach((opt, oIdx) => {
+                    const div = document.createElement('div');
+                    div.className = 'option-item'; div.textContent = opt;
+                    div.onclick = () => {
+                        if(optsDiv.classList.contains('locked')) return;
+                        if(state.mode === 'study') {
+                            optsDiv.classList.add('locked');
+                            if(oIdx === q.ans) div.classList.add('correct');
+                            else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); }
+                        } else {
+                            optsDiv.querySelectorAll('.option-item').forEach(s => s.classList.remove('selected-temp'));
+                            div.classList.add('selected-temp');
+                        }
+                        q.userAns = oIdx;
+                    };
+                    optsDiv.appendChild(div);
+                });
+                block.appendChild(optsDiv);
+                cont.appendChild(block);
+            });
+            document.getElementById('submit-btn').style.display = 'block';
+        }
+
+        function showOne() {
+            const q = state.questions[state.currentIdx];
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '<div class="question-text">'+q.q+'</div><div id="opts"></div>';
+            document.getElementById('q-counter').textContent = 'سؤال ' + (state.currentIdx+1) + ' من ' + state.questions.length;
+            q.opts.forEach((opt, i) => {
+                const div = document.createElement('div');
+                div.className = 'option-item'; div.textContent = opt;
+                div.onclick = () => {
+                    const optsDiv = document.getElementById('opts');
+                    if(optsDiv.classList.contains('locked')) return;
+                    optsDiv.classList.add('locked');
+                    if(i === q.ans) { div.classList.add('correct'); state.score++; }
+                    else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); state.mistakes.push({q:q.q, a:q.opts[q.ans]}); }
+                    document.getElementById('next-btn').style.display = 'block';
+                };
+                document.getElementById('opts').appendChild(div);
+            });
+        }
+
+        function nextQuestion() {
+            state.currentIdx++;
+            if(state.currentIdx < state.questions.length) { showOne(); document.getElementById('next-btn').style.display='none'; }
+            else showResult();
+        }
+
+        function handleFullSubmit() {
+            if(state.mode === 'exam') {
+                state.score = 0; state.mistakes = [];
+                state.questions.forEach(q => {
+                    if(q.userAns === q.ans) state.score++;
+                    else state.mistakes.push({q:q.q, a:q.opts[q.ans]});
+                });
+            }
+            showResult();
+        }
+
+        function showResult() {
+            document.getElementById('quiz-screen').classList.remove('active');
+            document.getElementById('result-screen').classList.add('active');
+            document.getElementById('res-msg').textContent = state.score + " / " + state.questions.length;
+            const report = document.getElementById('mistakes-report');
+            report.innerHTML = state.mistakes.map(m => '<div style="background:#FFF5F5; padding:10px; margin-bottom:10px; border-radius:8px; border-right:4px solid #F56565"><b>س:</b> '+m.q+'<br><span style="color:green"><b>الصح:</b> '+m.a+'</span></div>').join('');
+        }
+    </script>
+</body>
+</html>
