@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سياسات التوظف</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+        :root { --primary-color: #5145BA; --success-color: #28a745; --error-color: #dc3545; --bg-color: #f4f4f9; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { background: var(--primary-color); display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .container { background: white; width: 100%; max-width: 570px; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; }
+        .container.active { display: block; }
+        h2 { color: var(--primary-color); margin-bottom: 20px; text-align: center; }
+        .setting-group { margin-bottom: 20px; }
+        .group-label { display: block; margin-bottom: 10px; font-weight: bold; font-size: 0.95rem; }
+        .grid-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .chip { padding: 10px; border: 2px solid #ddd; background: white; cursor: pointer; border-radius: 8px; transition: 0.3s; text-align: center; font-weight: 500;}
+        .chip.active { border-color: var(--primary-color); background: #EEF2FF; color: var(--primary-color); font-weight: 900; }
+        input { width: 100%; padding: 12px; border: 2px solid #EDF2F7; border-radius: 12px; font-size: 1rem; margin-top: 5px; outline: none; }
+        .max-hint { display: block; font-size: 0.8rem; color: #718096; margin-top: 5px; }
+        .start-btn { width: 100%; padding: 15px; background: var(--primary-color); color: white; border: none; border-radius: 15px; font-size: 1.1rem; font-weight: 700; cursor: pointer; margin-top: 20px; }
+        .question-block { margin-bottom: 25px; }
+        .question-text { font-size: 1.2rem; margin-bottom: 20px; color: #444; font-weight: bold; line-height: 1.4; }
+        .option-item { padding: 14px; border: 2px solid #EDF2F7; margin-bottom: 10px; border-radius: 12px; cursor: pointer; }
+        .option-item.correct { background: #C6F6D5; border-color: #48BB78; color: #22543D; }
+        .option-item.incorrect { background: #FED7D7; border-color: #F56565; color: #742A2A; }
+        .option-item.selected-temp { border-color: var(--primary-color); background: #EBF4FF; }
+        .locked { pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="setup-screen" class="container active">
+        <h2>سياسات التوظف</h2>
+        <div class="setting-group">
+            <span class="group-label">اختر القسم:</span>
+            <div class="grid-options" id="category-selector">
+                <button class="chip active" data-value="all">المنهج كامل</button>
+                <button class="chip" data-value="drm">اسئلة د مجدى طايل</button>
+                <button class="chip" data-value="dry">اسئلة د يسر عزام</button>
+
+            </div>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">نظام الأسئلة:</span>
+            <div class="chip-grid" id="order-selector">
+                <button class="chip active" data-value="fixed">ثابت (كل اسئلة القسم المختار)</button>
+                <button class="chip" data-value="random">ترتيب عشوائى (ادخل عدد الاسئلة)</button>
+            </div>
+        </div>
+        <div id="num-section" class="setting-group" style="display: none;">
+            <span class="group-label">العدد:</span>
+            <input type="number" id="num-input">
+            <span class="max-hint" id="max-label"></span>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">النمط:</span>
+            <div class="chip-grid" id="mode-combined">
+                <button class="chip active" data-value="exam_all">اختبار (كل الاسئلة فى ورقة واحدة)</button>
+                <button class="chip" data-value="study_one">مذاكرة (عرض سؤال بسؤال)</button>
+            </div>
+        </div>
+        <button class="start-btn" onclick="initQuiz()">ابدأ المراجعة</button>
+    </div>
+
+    <div id="quiz-screen" class="container">
+        <div id="quiz-content"></div>
+        <button id="submit-btn" class="start-btn" style="display:none" onclick="handleFullSubmit()">إنهاء</button>
+        <button id="next-btn" class="start-btn" style="display:none" onclick="nextQuestion()">التالي</button>
+        <p id="q-counter" style="text-align:center; margin-top:10px;"></p>
+    </div>
+
+    <div id="result-screen" class="container">
+        <h2 id="res-title">النتيجة</h2>
+        <p id="res-msg" style="text-align:center; font-size:1.5rem;"></p>
+        <div id="mistakes-report"></div>
+        <button class="start-btn" onclick="location.reload()">العودة</button>
+    </div>
+
+    <script>
+        const db = [{"cat":"drm","q":"تخطيط الموارد البشرية هو أحد الأنشطة أو الممارسات من خلاله تقدر وتُحسب احتياجات المنظمة المستقبلية من الموارد البشرية.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تعتبر نتائج تخطيط الموارد البشرية مدخلات أساسية لوظائف الاستقطاب والاختيار والتعيين.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يُشير تخطيط الموارد البشرية من أسفل لأعلى لقيام الإدارة العليا بتحديد احتياجات المنظمة المستقبلية من الموارد البشرية.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تخطيط الموارد البشرية هو مسؤولية مشتركة بين إدارة الموارد البشرية وجميع الإدارات.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"أدى دخول الذكاء الاصطناعي إلى زيادة الحاجة لجميع أنواع الوظائف التقليدية.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يُشير العمل الإضافي إلى إطالة زمن العمل الرسمي لمواجهة ضغط عمل موسمي او دائم.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"إطالة سن التقاعد من المصادر الداخلية لسد النقص في القوة العاملة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"التسريح الدائم إحدى إستراتيجيات المتبعة لمعالجة الفائض في القوة العاملة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"المسؤولية غير المباشرة لتخطيط الموارد البشرية تقع على عاتق ادارة الموارد البشرية للقيام بكافة اعمالها.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"لا يُعد تخفيض التعويضات المالية والمزايا الوظيفية من الإستراتيجيات المتبعة لمعالجة الفائض في القوة العاملة.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يُعتبر المعاش المبكر أحد أساليب التعامل مع فائض العمالة في المنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يُقصد بالنوعية في تخطيط الموارد البشرية المهارات والمؤهلات والخبرات اللازمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"العرض من الموارد البشرية هو عدد العاملين الذين تحتاجهم المنظمة وفق خططها.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"جوهر عملية التخطيط يقوم على مقارنة العرض والطلب على الموارد البشرية.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"في حالة وجود عجز في العمالة تلجأ المنظمة لعمليات الاستقطاب والتعيين.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"معدل دوران العمل يشير إلى معدل خروج الموظفين من المنظمة لأي سبب.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يقتصر تخطيط الموارد البشرية على وضع الرؤية والرسالة والأهداف العامة للمنظمة.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"عند معالجة الفائض يمكن للمنظمة اللجوء إلى زيادة التعويضات والمزايا الوظيفية للحد من تكلفة العمل.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يُعد الإعلان في الصحف والمجلات المهنية والإنترنت من أكثر وسائل استقطاب العمالة الخارجية شيوعاً.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تكلفة الاستقطاب من المصادر الخارجية تكون غالباً أقل من المصادر الداخلية.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يتميز التعيين من الخارج بتزويد المنظمة بدماء جديدة وأفكار تختلف عن الثقافة السائدة بين العاملين القدامي.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"الترقية تعني انتقال الموظف إلى وظيفة أخرى في نفس مستواه الإداري.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"التنزيل الوظيفي يعني انتقال الموظف من مستوى إداري أعلى إلى أدنى.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تعتمد بعض المنظمات على تخفيض السن القانوني للإحالة للتقاعد كوسيلة لمعالجة النقص في الموارد البشرية.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"المنافسة القوية قد تدفع الشركات لتقليل حجم العمالة لديها.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يتم لجوء المنظمات للمصادر الخارجية عندما تحتاج إلى مهارات فنية وإدارية عالية غير متوفرة داخل المنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"ارتفاع الروح المعنوية للعاملين وزيادة الدافعية للأداء من مميزات المصادر الخارجية للتعيين.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تشمل الإغراءات التنظيمية لجذب العمالة الحوافز المالية وفرص النمو المهني والسمعة الطيبة للمنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تعتمد المصادر الداخلية للتعيين بشكل أساسي على سياسات النقل والترقية لسد العجز من العاملين الحاليين.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"توفر وكالات المساعدة المؤقتة عمالة لأداء مهام محددة لفترة زمنية طويلة بنظام الساعة أو المشروع.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يساهم التعيين من الداخل في انخفاض الروح المعنوية وزيادة ولاء العاملين لشعورهم بوجود فرص للترقي.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"احد مزايا الاعتماد على المصادر الخارجية للتعيين وجود اتجاهات وبصائر ورؤى جديده لدى هؤلاء العاملين.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تلعب وكالات التوظيف العامة والخاصة دورا هاما كوسيط للربط بين المنظمات والباحثين عن فرص عمل.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"مبادئ التنظيم التي تتبعها المنظمة وحركة الترقيات الوظيفية المتوقعة من المتغيرات المؤثرة في تقدير قوة العمل.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"وجود البيانات والمعلومات الدقيقة عن العاملين ومعرفة نقاط القوة والضعف لديهم من اهم مزايا المصادر الخارجية للتعيين.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"الاستقطاب هو عملية جذب الأفراد المناسبين من بين المرشحين لشغل الوظائف الشاغرة بالمنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يفرض القانون نسبة معينة حوالي 5% تقريبا لتشغيل ذوي الحاجات الخاصة في المنظمات الحكومية خاصة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"لا يتم اللجوء الى المصادر الداخلية للتعيين الا بعد استنفاذ جميع المصادر الخارجية المتاحة بالمنظمة.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يعتبر التعيين عن طريق الحرم الجامعي وسيلة فعالة لاستقطاب الخريجين الجدد بالتنسيق مع الجامعات.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يحدد تحليل الوظيفة طبيعة ومتطلبات العمل بينما يحدد تخطيط الموارد البشرية عدد الوظائف المطلوب شغلها.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تعد الإضافات أحد أنواع الاختيار وتعني اختيار عمالة جديدة لوظائف جديدة في المنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تعني الترقيات اختيار أحد الأفراد الذي يشغل وظيفة معينة ليشغل وظيفة أعلى في الهيكل الوظيفي.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"إذا تم اكتشاف أي تحريف أو تشويه في طلب التوظف يتم الاكتفاء بتنبيه المرشح مع السماح له باستكمال باقي خطوات الاختيار.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تهدف المقابلة التمهيدية إلى بيان مدى انسجام مهارات وقدرات والوظائف المفضلة للمرشح مع الوظائف المتاحة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يمكن للاختبار أو معيار التنبؤ أن يكون دقيقاً دون أن يكون صادقاً وموثوقاً فيه بينما لا يمكن أن يكون صادقاً وموثوقاً دون أن يكون دقيقاً.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"في المنظمات صغيرة الحجم يكون المالك متخذ قرار الاختيار بينما في جماعات وفرق العمل يقوم أعضاء الفريق باختيار الفرد الذي سينضم إليهم.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تعد المقابلات الجماعية أسلوباً يعتمد على قيام اثنين من المقابلين أو أكثر بإجراء المقابلة مع مرشح واحد فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تتسم اختبارات الشخصية بأنها ذات مصداقية وثبات مطلقين ولا توجد أي حدود لاستخدامها في عملية الاختبار.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"المقابلة التمهيدية عادة ما تكون مختصرة وتتم مباشرة بعد تقدم المرشح بطلب التوظيف.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تستخدم طلبات التوظف الموزونة لتحديد أوزان متنوعة للأسئلة والعناصر الواردة في الطلب.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يقتصر تأثير سياسة التوظيف العامة على تحقيق الأهداف الداخلية للمؤسسة دون المجتمع.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يتضمن النقل الداخلي للموظف بالضرورة زيادة في الأجر والمسؤولية والسلطة.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تُصنف سياسة إعادة توظيف الموظفين السابقين وأبناء العاملين ضمن المصادر الداخلية للتوظيف.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يُعد حرمان المؤسسة من الكفاءات البشرية الخارجية أحد أبرز عيوب التوظيف الداخلي.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يلجأ أصحاب العمل للجامعات والمدارس كمصدر مباشر للتوظيف في حالات وفرة التخصصات بالسوق.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تمثل مرحلة تصميم العمل الخطوة الأولى في تحليل الوظيفة لتحديد نطاقها العام وبدايتها ونهايتها.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تأتي مرحلة تحديد مواصفات الموظف تالية لمرحلة تحليل وتوصيف الوظائف.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تعد الشروط القانونية للالتحاق بالوظيفة العامة ضرباً لمبدأ المساواة وإلغاء له.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"لا تتجاوز الفترة التجريبية (التربص) للعامل الجديد 12 شهراً ويتمتع خلالها بحقوق العمال.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تتميز عقود التوظيف المؤقتة بأنها ذات مدة محدودة ولكن تاريخ انتهاء العمل فيها غير محدد.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"ينتهي عقد العمل المؤقت بمجرد إنجاز المهمة المحددة التي أبرم العقد من أجلها.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تشبه دورة حياة الميزة التنافسية دورة حياة المنتج لارتباط إقبال الزبائن باستمرار خصائصه.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تُصنف النظم الإدارية وأساليب التحفيز والمعرفة ضمن المصادر الخارجية للميزة التنافسية.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يرتكز التكامل الأفقي والعمودي والتحالفات الاستراتيجية ضمن الخيارات الاستراتيجية للميزة التنافسية.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تعد اعتمادية توصيل المنتج وخدمات ما بعد البيع شكلاً من أشكال التميز وبعداً تنافسياً.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تمتلك التكنولوجيا الناشئة إمكانية تعديل قاعدة المنافسة والتحول مستقبلاً إلى تكنولوجيا مفتاحية.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تمثل التكنولوجيا المفتاحية الأهم للنجاح التنافسي لقدرتها على التمييز المعتبر للمنتجات والعمليات.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"اقترح (MORIN) دمج أدوات إدارة الموارد التكنولوجية في ست وظائف عامة.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تقع مسؤولية حماية الملكية الفكرية حصرياً على عاتق المصلحة القانونية دون الإدارة العامة.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يتبع عائد الاستثمار التكنولوجي قانون الغلة المتزايدة خلال مرحلة نضج التكنولوجيا.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تبلغ تكاليف الاستثمار التكنولوجي ذروتها في مرحلة الانطلاق وتنخفض نسبياً في مرحلة النمو.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تسهم تكنولوجيا المعلومات في إشراك الزبائن المحتملين في التصميم المبدئي للمنتجات المستقبلية.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تتداخل جوانب الإبداع الإداري الأربعة (الشخص، الإنتاج، العملية، البيئة) ولا يمكن دراستها بمعزل عن بعضها.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تعبر الطلاقة الفكرية عن قدرة الفرد على إنتاج أكبر عدد من الكلمات المحددة بحروف معينة.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تعني مرونة التكيف قدرة الفرد على تحويل اتجاه تفكيره والبدء بحل بديل للوصول للحل النهائي.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"ترتبط خاصية الأصالة أكثر من غيرها بالتفكير الإبداعي لقدرتها على إنتاج استجابات غير مألوفة.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يعني الاحتفاظ بالاتجاه قدرة المبدع على تركيز انتباهه في المشكلة دون التأثر بالمشتتات الخارجية.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يُعد كل شخص ذكي مبدعاً بالضرورة، بينما لا يشترط أن يكون كل مبدع ذكياً.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يعتمد المدير المبدع على التفكير الإحاطي متعدد الحلول بدلاً من الحل الوحيد.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يُشترط في الفكرة الإبداعية للمدير أن تكون جديدة للآخرين قبل أن تكون جديدة لنفسه.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تسمى قدرة المدير المبدع على الوعي الكامل بالواقع الحالي بـ (الرؤيا والتطور الثنائي).","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تبدأ الدورة المبسطة للإبداع الإداري بالتنفيذ ثم التخطيط وتختتم بالتقويم.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تعد المركزية والتسلط وسياسة إرضاء جميع الأطراف من المعوقات التنظيمية للإبداع الإداري.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يُفسر تمسك الفرد بوجهة نظر وحيدة ورؤية العالم من منظور ضيق بالمعوقات الإدراكية والسيكولوجية.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تتميز المعرفة بأنها قد تكون ضمنية أو صريحة، على عكس المعلومة التي تكون صريحة دائماً.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"ينقسم البعد الفرعي للمعرفة الضمنية إلى بعد تقني (معرفة كيف) وبعد إدراكي (نماذج ذهنية).","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تعد المعرفة التكنولوجية جزءاً من المعرفة الصريحة الموثقة ورقياً فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تبنى المعرفة الموجهة على سنوات الخبرة لتصبح مرشداً للسلوك، بينما تعتمد السببية على الاستنتاج والاستقراء.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تمثل عملية توليد المعرفة الذاكرة التنظيمية للمؤسسة لحمايتها من دوران العمل.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تزداد أهمية عملية تخزين المعرفة بشكل خاص في المنظمات ذات معدلات دوران العمل المرتفعة.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تستكشف استراتيجية المعرفة الهجومية المصادر الخارجية وتركز على العنصر البشري والتفاعل الجماعي.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تركز استراتيجية المعرفة الوقائية على المصدر الداخلي والنظام لصيانة المعرفة من النقل غير المصرح به.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تعني استراتيجية التخصص الوظيفي في الإبداع التنظيمي إنشاء وحدات متخصصة كالبحث والتطوير.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يُعد التنظيم المصفوفي المؤقت لتنفيذ مشروع معين تطبيقاً لاستراتيجية الدورية في الإبداع التنظيمي.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تعد الحساسية للمشكلات قدرة المبدع على رؤية المشكلات وأوجه القصور في الموقف الواحد بدقة.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يقتصر هدف التدريب المعاصر على إكساب المهارات الفنية دون التأثير في القيم والاتجاهات السلوكية.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يركز المدخل الاستراتيجي للموارد البشرية على اعتبار الفرد تكلفة جارية لا أصلاً استثمارياً.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يتضمن المدخل الاستراتيجي لوظيفة التدريب خمس ركائز أساسية تبدأ بالاعتراف بتأثير البيئة الخارجية.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يجب أن تتوسع برامج التدريب في جميع المجالات حتى لو تبنت المنظمة استراتيجية تقليص أنشطتها.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يعد تحليل البيئة الداخلية للمنظمة الخطوة الأولى في إعداد استراتيجية التدريب قبل تحليل استراتيجية المنظمة.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تختتم خطوات إعداد استراتيجية التدريب بمراجعة الخطة عند حدوث تغيرات في البيئة الداخلية أو الخارجية.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تعد مرونة القوانين والتشريعات من أبرز معوقات تطبيق استراتيجية التدريب في المنظمات.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يؤدي ضعف نشاط تحليل الوظائف إلى إعاقة التطبيق الفعال لاستراتيجية التدريب.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يسترجع الأرشيف الرقمي وفقاً لسلاسل الحفظ اليدوية ولا يسمح بالبحث الموضوعي أو الجغرافي.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يُعد التخزين المتصل مباشرة (DAS) الخيار الأعلى تعقيداً والأكثر ملاءمة لمراكز البيانات الضخمة.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يتميز التخزين المتصل بالشبكة (NAS) بدعم تقنية (RAID) ويُعد الخيار الأفضل للشركات الصغيرة والمتوسطة.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"صمم نظام الأرشفة الرقمية (eDOX) خصيصاً للمؤسسات العملاقة متعددة الجنسيات دون الصغيرة والمتوسطة.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يحول نظام (EDMS) الوثائق بعد انتهاء دورتها المستندية إلى سجلات قانونية غير قابلة للتعديل.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"يُقصد بالتدمير في نظم إدارة الوثائق الإلكترونية نقل السجلات إلى الأرشيف التاريخي الدائم.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يعتبر التوقيع الإلكتروني على الوثيقة الرقمية إشارة قانونية لقبول الشخص بالنوايا المسجلة في المستند.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"توصيف الوظائف يسبق دائماً مرحلة تحليل الوظائف في الخطوات الإدارية للتوظيف.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يعد تخفيض تكلفة البحث والافتقار للاحتكاك السابق من أبرز عيوب المصادر الداخلية للتوظيف.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تقتصر أبعاد الميزة التنافسية على عنصر التكلفة فقط دون اعتبار للجودة أو الوقت أو المرونة.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"الذكاء شرطاً ضرورياً للإبداع بمعنى أن كل مبدع ذكي ولكن ليس كل ذكي مبدعاً.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"لا تتأثر العملية الإبداعية بالظروف النفسية والاجتماعية والزمنية للمحيط التنظيمي.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"يدعم نظام (Smart info) قواعد بيانات Oracle & MSSQL Server وميزة إدارة الإصدارات.","opts":["صح","خطأ"],"ans":0},{"cat":"dry","q":"تقتصر أهداف الإبداع على أهداف المنظمة الربحية وحدها متجاهلة أهداف الأفراد والمجتمع.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تعد نظم التعليم القائمة على التلقين والتنشئة القائمة على التسلط من المعوقات التنظيمية البحتة.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"توجد علاقة خطية أحادية واتجاه واحد بين البيانات والمعلومات والمعرفة دون أي تداخل أو انعكاس.","opts":["صح","خطأ"],"ans":1},{"cat":"dry","q":"تقتصر أبعاد الإبداع التنظيمي على الأصالة والطلاقة فقط دون المرونة والحساسية للمشكلات.","opts":["صح","خطأ"],"ans":1}];
+        let state = { category: "all", order: "fixed", mode: "exam", view: "all", questions: [], score: 0, currentIdx: 0, mistakes: [] };
+
+        function updateMaxHint() {
+            const pool = (state.category === 'all') ? db : db.filter(q => q.cat === state.category);
+            document.getElementById('max-label').textContent = "المتاح: " + pool.length;
+            document.getElementById('num-input').max = pool.length;
+            document.getElementById('num-input').value = pool.length;
+        }
+
+        document.querySelectorAll('.chip').forEach(btn => {
+            btn.onclick = function() {
+                this.parentElement.querySelector('.active').classList.remove('active');
+                this.classList.add('active');
+                const val = this.dataset.value;
+                const pid = this.parentElement.id;
+                if(pid === 'category-selector') { state.category = val; updateMaxHint(); }
+                if(pid === 'order-selector') { 
+                    state.order = val; 
+                    document.getElementById('num-section').style.display = (val === 'random') ? 'block' : 'none';
+                    updateMaxHint();
+                }
+                if(pid === 'mode-combined') {
+                    state.mode = val.includes('exam') ? 'exam' : 'study';
+                    state.view = val.includes('all') ? 'all' : 'one';
+                }
+            };
+        });
+        updateMaxHint();
+
+        function initQuiz() {
+            let pool = (state.category === 'all') ? [...db] : db.filter(q => q.cat === state.category);
+            let num = (state.order === 'fixed') ? pool.length : (parseInt(document.getElementById('num-input').value) || pool.length);
+            if(state.order === 'random') pool.sort(() => Math.random() - 0.5);
+            state.questions = pool.slice(0, num);
+            document.getElementById('setup-screen').classList.remove('active');
+            document.getElementById('quiz-screen').classList.add('active');
+            if(state.view === 'all') renderAll(); else showOne();
+        }
+
+        function renderAll() {
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '';
+            state.questions.forEach((q, idx) => {
+                const block = document.createElement('div');
+                block.className = 'question-block';
+                block.innerHTML = '<div class="question-text">'+(idx+1)+'. '+q.q+'</div>';
+                const optsDiv = document.createElement('div');
+                q.opts.forEach((opt, oIdx) => {
+                    const div = document.createElement('div');
+                    div.className = 'option-item'; div.textContent = opt;
+                    div.onclick = () => {
+                        if(optsDiv.classList.contains('locked')) return;
+                        if(state.mode === 'study') {
+                            optsDiv.classList.add('locked');
+                            if(oIdx === q.ans) div.classList.add('correct');
+                            else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); }
+                        } else {
+                            optsDiv.querySelectorAll('.option-item').forEach(s => s.classList.remove('selected-temp'));
+                            div.classList.add('selected-temp');
+                        }
+                        q.userAns = oIdx;
+                    };
+                    optsDiv.appendChild(div);
+                });
+                block.appendChild(optsDiv);
+                cont.appendChild(block);
+            });
+            document.getElementById('submit-btn').style.display = 'block';
+        }
+
+        function showOne() {
+            const q = state.questions[state.currentIdx];
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '<div class="question-text">'+q.q+'</div><div id="opts"></div>';
+            document.getElementById('q-counter').textContent = 'سؤال ' + (state.currentIdx+1) + ' من ' + state.questions.length;
+            q.opts.forEach((opt, i) => {
+                const div = document.createElement('div');
+                div.className = 'option-item'; div.textContent = opt;
+                div.onclick = () => {
+                    const optsDiv = document.getElementById('opts');
+                    if(optsDiv.classList.contains('locked')) return;
+                    optsDiv.classList.add('locked');
+                    if(i === q.ans) { div.classList.add('correct'); state.score++; }
+                    else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); state.mistakes.push({q:q.q, a:q.opts[q.ans]}); }
+                    document.getElementById('next-btn').style.display = 'block';
+                };
+                document.getElementById('opts').appendChild(div);
+            });
+        }
+
+        function nextQuestion() {
+            state.currentIdx++;
+            if(state.currentIdx < state.questions.length) { showOne(); document.getElementById('next-btn').style.display='none'; }
+            else showResult();
+        }
+
+        function handleFullSubmit() {
+            if(state.mode === 'exam') {
+                state.score = 0; state.mistakes = [];
+                state.questions.forEach(q => {
+                    if(q.userAns === q.ans) state.score++;
+                    else state.mistakes.push({q:q.q, a:q.opts[q.ans]});
+                });
+            }
+            showResult();
+        }
+
+        function showResult() {
+            document.getElementById('quiz-screen').classList.remove('active');
+            document.getElementById('result-screen').classList.add('active');
+            document.getElementById('res-msg').textContent = state.score + " / " + state.questions.length;
+            const report = document.getElementById('mistakes-report');
+            report.innerHTML = state.mistakes.map(m => '<div style="background:#FFF5F5; padding:10px; margin-bottom:10px; border-radius:8px; border-right:4px solid #F56565"><b>س:</b> '+m.q+'<br><span style="color:green"><b>الصح:</b> '+m.a+'</span></div>').join('');
+        }
+    </script>
+</body>
+</html>
