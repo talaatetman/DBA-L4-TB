@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>دراسات متقدمة فى نظم المعلومات الادارية</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+        :root { --primary-color: #5145BA; --success-color: #28a745; --error-color: #dc3545; --bg-color: #f4f4f9; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { background: var(--primary-color); display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .container { background: white; width: 100%; max-width: 570px; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; }
+        .container.active { display: block; }
+        h2 { color: var(--primary-color); margin-bottom: 20px; text-align: center; }
+        .setting-group { margin-bottom: 20px; }
+        .group-label { display: block; margin-bottom: 10px; font-weight: bold; font-size: 0.95rem; }
+        .grid-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .chip { padding: 10px; border: 2px solid #ddd; background: white; cursor: pointer; border-radius: 8px; transition: 0.3s; text-align: center; font-weight: 500;}
+        .chip.active { border-color: var(--primary-color); background: #EEF2FF; color: var(--primary-color); font-weight: 900; }
+        input { width: 100%; padding: 12px; border: 2px solid #EDF2F7; border-radius: 12px; font-size: 1rem; margin-top: 5px; outline: none; }
+        .max-hint { display: block; font-size: 0.8rem; color: #718096; margin-top: 5px; }
+        .start-btn { width: 100%; padding: 15px; background: var(--primary-color); color: white; border: none; border-radius: 15px; font-size: 1.1rem; font-weight: 700; cursor: pointer; margin-top: 20px; }
+        .question-block { margin-bottom: 25px; }
+        .question-text { font-size: 1.2rem; margin-bottom: 20px; color: #444; font-weight: bold; line-height: 1.4; }
+        .option-item { padding: 14px; border: 2px solid #EDF2F7; margin-bottom: 10px; border-radius: 12px; cursor: pointer; }
+        .option-item.correct { background: #C6F6D5; border-color: #48BB78; color: #22543D; }
+        .option-item.incorrect { background: #FED7D7; border-color: #F56565; color: #742A2A; }
+        .option-item.selected-temp { border-color: var(--primary-color); background: #EBF4FF; }
+        .locked { pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="setup-screen" class="container active">
+        <h2>دراسات متقدمة فى نظم المعلومات الادارية</h2>
+        <div class="setting-group">
+            <span class="group-label">اختر القسم:</span>
+            <div class="grid-options" id="category-selector">
+                <button class="chip active" data-value="all">المنهج كامل</button>
+                <button class="chip" data-value="drs">اسئلة د سيد جاد</button>
+                <button class="chip" data-value="dra">اسئلة د احمد عزمى</button>
+
+            </div>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">نظام الأسئلة:</span>
+            <div class="chip-grid" id="order-selector">
+                <button class="chip active" data-value="fixed">ثابت (كل اسئلة القسم المختار)</button>
+                <button class="chip" data-value="random">ترتيب عشوائى (ادخل عدد الاسئلة)</button>
+            </div>
+        </div>
+        <div id="num-section" class="setting-group" style="display: none;">
+            <span class="group-label">العدد:</span>
+            <input type="number" id="num-input">
+            <span class="max-hint" id="max-label"></span>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">النمط:</span>
+            <div class="chip-grid" id="mode-combined">
+                <button class="chip active" data-value="exam_all">اختبار (كل الاسئلة فى ورقة واحدة)</button>
+                <button class="chip" data-value="study_one">مذاكرة (عرض سؤال بسؤال)</button>
+            </div>
+        </div>
+        <button class="start-btn" onclick="initQuiz()">ابدأ المراجعة</button>
+    </div>
+
+    <div id="quiz-screen" class="container">
+        <div id="quiz-content"></div>
+        <button id="submit-btn" class="start-btn" style="display:none" onclick="handleFullSubmit()">إنهاء</button>
+        <button id="next-btn" class="start-btn" style="display:none" onclick="nextQuestion()">التالي</button>
+        <p id="q-counter" style="text-align:center; margin-top:10px;"></p>
+    </div>
+
+    <div id="result-screen" class="container">
+        <h2 id="res-title">النتيجة</h2>
+        <p id="res-msg" style="text-align:center; font-size:1.5rem;"></p>
+        <div id="mistakes-report"></div>
+        <button class="start-btn" onclick="location.reload()">العودة</button>
+    </div>
+
+    <script>
+        const db = [{"cat":"drs","q":"البيانات هي حقائق لم تقُيَّم للاستخدام بعد ولا يمكن الاستفادة منها بوضعها الحالي.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"المعلومات هي ناتج تشغيل البيانات وتجعل للبيانات قيمة تسُتخدم في ترشيد القرارات.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يقوم مُعد البرامج بإدخال البيانات إلى الحاسب بينما يقوم مشغل الحاسب بصياغة المشكلة في صورة برنامج.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تكون للمعلومة قيمة اقتصادية إذا قللت من حالات عدم التأكد التي تتعرض لها المنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"الحاسب الإلكتروني هو هدف في حد ذاته وليس مجرد وسيلة للحصول على المعلومات المفيدة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تعُد قاعدة البيانات مستودعاً مركزياً مشتركاً للبيانات وجزءاً أساسياً لنظام المعلومات الإدارية المتكامل.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تمثل المعلومات في تدفقها عبر المستويات التنظيمية «الدورة الدموية» لحياة التنظيم.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تهدف قاعدة البيانات على تكرار البيانات وتعتمد على أساليب تخزين مرتفعة التكلفة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"من أهمية نظام المعلومات الإدارية تقليل حالات التأكد التي تعاني منها المنظمة وتزويد متخذي القرار بالمعلومات المناسبة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"إذا ظهر خطأ في مخرجات الحاسب، فإن السبب يرجع غالباً إلى التعليمات أو الأوامر الخاطئة التي غُذيّ بها الحاسب.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"لا يكون لنظام الاتصال تأثير ملموس في المنظمة إلا إذا تكامل وانسجم مع النظم الأخرى داخلها وخارجها.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يدور الاتصال غير الرسمي في إطار العلاقات الرسمية التي يحددها البناء التنظيمي للمنظمة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"من أهداف الاتصال تحقيق الرقابة على الأداء والمساعدة في تصحيح الانحرافات.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تعني التغذية المرتدة التأكد من مدى فهم المستقبل لمحتويات الرسالة من خلال رد فعله واستجابته.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تقتصر الضوضاء في الاتصال على الأعطال الفنية للشبكات ولا تشمل سوء فهم المستقبل للرسالة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"يشيع الاتصال ذو الاتجاهين بكثرة في المنظمات الحديثة ذات النمط الديمقراطي في الإدارة.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يمكن تصنيف وظيفة الاتصال بسهولة في مستوى إداري واحد فقط دون غيره من المستويات.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"من قيود الاتصال الصاعد احتمال إخفاء بعض المشرفين للحقائق أو عدم تصعيد المشكلات التي تضرهم.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يمتاز الاتصال الشفهي بالسرعة وقوة التأثير لأنه يتم وجهاً لوجه، لكن قد لا يعُتد به قانونياً بسهولة.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يعتمد الاتصال الإيمائي على الحركات والإشارات وتعبيرات الوجه وقد يدعم أو يكذب الكلام الشفهي.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"من عيوب الاتصال المكتوب أنه يعكس رد فعل فورياً دائماً لدى المستقبل مهما كان حجمه.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"قد يترتب على الاتصال في جميع الاتجاهات تداخل الاختصاصات والتضارب إذا لم تحُدَّد خطوط الاتصال مسبقاً.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يرى هربرت سايمون أن اتخاذ القرارات هي قلب الإدارة.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يرتبط كل من التخطيط واتخاذ القرارات بالمستقبل ويقومان على التوقع والتنبؤ بالمتغيرات.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"الخطوات التي تسبق لحظة اختيار البديل الأمثل تعبر عن مفهوم اتخاذ القرار، بينما اختيار البديل وتنفيذه يرتبط بصنع القرار.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"يبدأ التنفيذ الفعلي للقرار عندما ينُقل إلى حيز التنفيذ ويبدأ الأفراد في تطبيقه والالتزام بالتوجيهات.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يشجع العصف الذهني على طرح الأفكار تلقائياً وابتكارياً دون نقد أو تعليقات حرجة أثناء توليد المقترحات.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"عدم إشراك الأفراد في تحديد البدائل وتقييمها يعُد من أفضل الوسائل لضمان اقتناعهم وتقبلهم لتغيرات القرار وتنفيذه.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"في حالة عدم التأكد تكون جميع المعلومات والنتائج المحتملة متاحة ومعروفة لمتخذ القرار.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تركز مرحلة تحليل المشكلة على جمع البيانات والمعلومات والحقائق اللازمة للوصول إلى الحل الأمثل.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"مهمة المدافع المدقق هي تحدي المسلمات والافتراضات الحالية لجماعة اتخاذ القرار لتجنب الإجماع غير الناضج.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"من معوقات تعريف المشكلة إخضاعها للتقييم الشخصي بدلاً من البحث العلمي أو مساواتها بمشكلة تاريخية ذات ظروف مختلفة.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يعتمد الإدراك البديهي على الفهم السريع لموقف القرار استناداً إلى الخبرة المتراكمة دون الاعتماد الكامل على الحسابات الكمية.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يفترض النموذج الكلاسيكي أن متخذ القرار عقلاني ويعمل في ظروف غير مؤكدة بمعلومات كاملة لتعظيم العائد الاقتصادي.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"يتميز الاتصال المكتوب بصفة قانونية قوية وبإمكانية مراجعته واستخدامه كسند عند النزاع.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"من مقومات إدارة التغيير التكنولوجي ربط التكنولوجيا باستراتيجيات المنظمة والقدرة على تحليل التكلفة والعائد.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تقتصر عمليات الأتمتة على المنظمات الصناعية والإنتاجية فقط ولا تشمل المنظمات الخدمية.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"زيادة الأتمتة تؤدي إلى زيادة التكاليف الثابتة وارتفاع تكاليف الصيانة وقد تخفض مرونة استخدام بعض الموارد.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"من مزايا استخدام التكنولوجيا الجديدة تخفيض التكاليف المباشرة وزيادة المبيعات وتحسين الجودة.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يقتصر استخدام برنامج معالجة الكلمات (Word Processor) على كتابة الخطابات ولا يسُتخدم في التخزين أو الاسترجاع.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"إذا انخفضت المبيعات عن المتوقع، فإن التجهيزات الآلية غير المرنة تشكل عبئاً ثقيلاً على المنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"أنسب استراتيجية لظروف الدول النامية (ومنها مصر (هي الاعتماد على الأتمتة الكاملة وإهمال الموارد البشرية.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"من الجوانب غير المرضية للأتمتة مخاطر عدم تشغيل الآلات طوال الوقت ووجود طاقة عاطلة ومقاومة الأفراد للتغيير.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"من مزايا البريد الإلكتروني (Email) إمكانية مخاطبة عدة جهات وأفراد في وقت واحد وتوفير الوقت مقارنة بالبريد العادي.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تعُرَّف إدارة التغيير التكنولوجي بأنها عملية عشوائية تهدف إلى إجبار العاملين على تغيير أساليب عملهم.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تستحوذ الخدمات المالية على نصف أجهزة الحاسبات الإلكترونية المستخدمة في قطاع الخدمات تقريباً.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"مراعاة الجانب الإنساني تشمل التعليم وإعادة التدريب وإشراك العاملين في تصميم النظم الجديدة.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يجب على مدير العمليات أن يفترض دائماً أن القرار المفضل هو استخدام تكنولوجيا عالية الأتمتة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"يشير مصطلح Telematics إلى الدمج بين الكمبيوتر والاتصالات عن بعد.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تسهم أتمتة الخدمات المالية في سرعة التعامل ودقة الأداء ودعم ما يسُمى بالعولمة المالية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يقتصر التعريف الضيق للتجارة الإلكترونية على تبادل السلع والخدمات عبر وسيلة إلكترونية أو وسيط إلكتروني.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تقتصر الوسائط الإلكترونية في التعريف الضيق على الإنترنت فقط دون الشبكات الخاصة المغلقة.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"التجارة الإلكترونية غير التقليدية تشمل أنظمة يظن أنها ما كانت لتوجد أو تُنجز في غياب الإنترنت.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"التجارة الإلكترونية التقليدية تترجم أنشطة التجارة المعتادة إلى شكل إلكتروني بإتمام بعض عملياتها على الإنترنت.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يقتصر تعريف منظمة التجارة العالمية للتجارة الإلكترونية على عمليات بيع وشراء السلع فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يمتد التعريف الأوسع للتجارة الإلكترونية ليشمل المعلومات والخدمات من معلومات ما قبل الشراء حتى خدمات ما بعد البيع.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يمكن أن يساعد الإنترنت في الحد من سلبية غالبية المساهمين عبر التصويت الإلكتروني وحضور الجمعيات العمومية عن بعد.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تقتصر الوظائف الخارجية للشركة في هذا التعريف على التعامل مع الموردين دون المساهمين.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تشمل المنتجات القابلة للترقيم السلع المادية مثل الأثاث المكتبي وألعاب الأطفال.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يرتبط التسليم على الخط (الإلكتروني) بمفاهيم مثل التبادل الإلكتروني للبيانات والتعاقد والوفاء والتوقيع الإلكتروني.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تتضمن المعاملات التجارية وفق منظمة التجارة العالمية الإعلان والبحث، وطلب الشراء والسداد، وتسليم المشتريات.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"في طريقة التوصيل التقليدية (خارج الخط)، يتم طلب الشراء وسداد الثمن إلكترونياً وتسليم البضاعة بوسائل نقل تقليدية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تتمثل أبرز سلبيات التجارة الإلكترونية في المخاطر الأمنية والقانونية وسهولة التحقق من جودة السلع.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يمكن أن تشمل التعاملات بين الأجهزة الحكومية أعمالاً ذات طابع تجاري مثل تأجير هيئة الأوقاف أراضي أو شقق لوزارة أخرى.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تساهم التجارة الإلكترونية في زيادة التكاليف المباشرة كتكلفة التسوق والتوزيع والبريد والطباعة، خاصة في صناعة الخدمة.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تتطلب خصائص التجارة الإلكترونية بيئة تنظيمية وتشريعية مختلفة عن تلك التي كانت كافية لإدارة التجارة التقليدية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يسهم تحليل تقارير خدمة العملاء وقائمة المشاكل الواردة في اكتشاف مناطق تطوير المنتجات وتصميم منتجات جديدة.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"دخول الشركات مجال التجارة الإلكترونية يقتصر على فتح قناة توزيع جديدة دون التأثير على إدارة العمل أو أنظمة التشغيل.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"من خصائص التجارة الإلكترونية طابعها الدولي أو العالمي لأن الإنترنت لا يرتبط بحدود مكانية أو جغرافية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تقلل التجارة الإلكترونية من مخاطر تراكم المخزون عبر زيادة زمن معالجة البيانات والمعلومات الخاصة بالطلبات.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تمثل التجارة الإلكترونية قناة مبيعات جديدة للمنتجات الموجودة بفضل اتصالها المباشر وطبيعتها الثنائية من وإلى المستهلك.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تساعد التجارة الإلكترونية على تقليص دورة الوقت المرتبطة بإنتاج وتوصيل المعلومات والخدمات بفضل طبيعتها الفورية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يمكن إتمام بعض الصفقات التجارية الإلكترونية بالكامل دون تبادل مستندات ورقية على الإطلاق.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تغير التجارة الإلكترونية صورة المشروعات من الاعتماد على عمالة محدودة ومبانٍ ضخمة إلى عمالة كبيرة ومبان صغيرة.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يرتبط التعامل مجهول الهوية بمخاطر تزييف البيانات وصعوبة التحقق من الدفع والضمان وخدمات ما بعد البيع.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تساعد التجارة الإلكترونية على دعم القرارات الإدارية وتحقيق الرقابة والضبط المحاسبي.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"أدى انتشار التجارة الإلكترونية إلى ظهور الشراكات الظاهرية وزيادة زمن تطوير المنتجات وطرحها في السوق.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تتسم التجارة الإلكترونية بسرعة تغير المفهوم والأنشطة والقواعد نتيجة التغيرات التكنولوجية المتسارعة في الاتصال والمعلومات.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"قد يؤدي نمو التجارة الإلكترونية إلى فقدان بعض وظائف الوسطاء التقليديين كالوكلاء والسماسرة.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يوجد اتفاق تام بين العلماء والباحثين على تعريف واحد موحد للتجارة الإلكترونية.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"من صور تحسين أداء وحدات الأعمال الترويج للمنتج عبر الكتالوجات والوصول إلى أسواق يصعب بلوغها بالطرق التقليدية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يؤدي توسع التجارة الإلكترونية إلى خلق وظائف جديدة في المعلومات والأمن وحماية الخصوصية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"من أشهر أمثلة الشبكات الخاصة المغلقة تلك التي تربط شركات صناعة السيارات بموردي المكونات.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"استبعد التسويق الإلكتروني نظريات التسويق التقليدية ولم يستفد منها في تطوير حلول لمشاكلها.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تتوقف الشركات التي تمارس التسويق الإلكتروني تماماً عن استخدام الوسائل الترويجية التقليدية كالتلفزيون والإعلانات المطبوعة.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"لا يعترف التسويق الإلكتروني بالحدود والفواصل الجغرافية، ويتيح للعملاء الشراء بغض النظر عن مواقعهم.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يؤدي التسويق الإلكتروني إلى تقليل أو إزالة بعض الحلقات التسويقية الوسيطة التقليدية مع ظهور حلقات جديدة عبر الإنترنت.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يتميز الإعلان الإلكتروني بقدرته على توليد استجابة فورية وتتبع النتائج وتعديل أو إيقاف الإعلان بسرعة.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"لا يتيح التسويق الإلكتروني للعلامات الصغيرة في مواقع متباعدة الوصول إلى أسواق أوسع.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يعتمد التسويق الإلكتروني على الالتقاء المادي المباشر بينما يعتمد التسويق التقليدي على الالتقاء غير المادي.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يعتمد التوزيع الإلكتروني على تشغيل الأوامر إلكترونياً لتسريع الاتصالات وخفض التكاليف والاحتفاظ بأقل مخزون ممكن.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يرتبط التسويق التفاعلي بمفهوم التسويق بالعلاقات ويخلق حواراً بين الطرفين يقلل الإحساس بالخطر لدى المشتري.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"من التطورات الحديثة في التسعير الإلكتروني استخدام أسلوب العملة الرقمية.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"من متطلبات الدخول في التسويق الإلكتروني تصميم موقع ضخم بطيء التحميل لتعظيم مساحة العرض.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تعتمد فاعلية الإنترنت كوسيلة تسويقية على التفاعل والحصول السريع على التغذية المرتدة من المستقبل.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"خاصية (Control) تعني قدرة الشركة وحدها على التحكم في كم المعلومات التي يشاهدها العميل دون إرادته.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يُنصح بالبدء الفوري بالتسويق في قوائم المناقشة دون قراءة رسائلها لفترة للتعرف على أسلوب المشتركين.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"من فوائد التسويق الإلكتروني لرجال التسويق خفض تكاليف أداء الأعمال مثل الاستغناء عن تكاليف إنشاء متجر وإيجاره.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تعد عوائق اللغة والثقافة والسرية والخصوصية من أبرز التحديات التي تواجه التسويق الإلكتروني.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"عدم توافر معلومات حديثة ودقيقة لا يؤثر على جودة القرارات التسويقية في المشروعات.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يقتصر نظام المعلومات التسويقية على تجميع البيانات من المصادر الداخلية للمنظمة فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"يتطلب وجود نظام فعال للمعلومات التسويقية الإلمام بعلوم الحاسب الآلي وتخزين الإحصاءات وتحليلها.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يجب أن يُصمم نظام المعلومات التسويقية بمرونة تسمح بالتوسع والتغيير في ترتيب المدخلات.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يساعد نظام المعلومات التسويقية على التنبؤ الدقيق بحجم المبيعات واتجاهات السوق والعملاء والمنافسين.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"يؤدي نظام المعلومات التسويقية إلى زيادة انعزال المديرين عن الواقع وصعوبة معرفة رغبات المستهلكين.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"لا تحتاج المنظمة إلى بيانات قانونية واجتماعية وتكنولوجية وثقافية عن السوق الذي تتعامل فيه.","opts":["صح","خطأ"],"ans":1},{"cat":"dra","q":"تساعد بحوث التسويق على تجنب الخسائر والأخطاء التسويقية قبل طرح المنتجات أو تطويرها دون دراسة حقيقية للسوق.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تعتمد نظم التقارير الداخلية على السجلات الداخلية مثل الطلبيات المستقبلة وفواتير المبيعات والأسهم.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تعرف التغذية المرتدة (Feedback) بتقييم دقة المعلومات من خلال التعرف على كفاءة القرارات التسويقية المتخذة.","opts":["صح","خطأ"],"ans":0},{"cat":"dra","q":"تعد النشرات الحكومية ونشرات الغرف التجارية من المصادر الداخلية للمعلومات التسويقية.","opts":["صح","خطأ"],"ans":1}];
+        let state = { category: "all", order: "fixed", mode: "exam", view: "all", questions: [], score: 0, currentIdx: 0, mistakes: [] };
+
+        function updateMaxHint() {
+            const pool = (state.category === 'all') ? db : db.filter(q => q.cat === state.category);
+            document.getElementById('max-label').textContent = "المتاح: " + pool.length;
+            document.getElementById('num-input').max = pool.length;
+            document.getElementById('num-input').value = pool.length;
+        }
+
+        document.querySelectorAll('.chip').forEach(btn => {
+            btn.onclick = function() {
+                this.parentElement.querySelector('.active').classList.remove('active');
+                this.classList.add('active');
+                const val = this.dataset.value;
+                const pid = this.parentElement.id;
+                if(pid === 'category-selector') { state.category = val; updateMaxHint(); }
+                if(pid === 'order-selector') { 
+                    state.order = val; 
+                    document.getElementById('num-section').style.display = (val === 'random') ? 'block' : 'none';
+                    updateMaxHint();
+                }
+                if(pid === 'mode-combined') {
+                    state.mode = val.includes('exam') ? 'exam' : 'study';
+                    state.view = val.includes('all') ? 'all' : 'one';
+                }
+            };
+        });
+        updateMaxHint();
+
+        function initQuiz() {
+            let pool = (state.category === 'all') ? [...db] : db.filter(q => q.cat === state.category);
+            let num = (state.order === 'fixed') ? pool.length : (parseInt(document.getElementById('num-input').value) || pool.length);
+            if(state.order === 'random') pool.sort(() => Math.random() - 0.5);
+            state.questions = pool.slice(0, num);
+            document.getElementById('setup-screen').classList.remove('active');
+            document.getElementById('quiz-screen').classList.add('active');
+            if(state.view === 'all') renderAll(); else showOne();
+        }
+
+        function renderAll() {
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '';
+            state.questions.forEach((q, idx) => {
+                const block = document.createElement('div');
+                block.className = 'question-block';
+                block.innerHTML = '<div class="question-text">'+(idx+1)+'. '+q.q+'</div>';
+                const optsDiv = document.createElement('div');
+                q.opts.forEach((opt, oIdx) => {
+                    const div = document.createElement('div');
+                    div.className = 'option-item'; div.textContent = opt;
+                    div.onclick = () => {
+                        if(optsDiv.classList.contains('locked')) return;
+                        if(state.mode === 'study') {
+                            optsDiv.classList.add('locked');
+                            if(oIdx === q.ans) div.classList.add('correct');
+                            else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); }
+                        } else {
+                            optsDiv.querySelectorAll('.option-item').forEach(s => s.classList.remove('selected-temp'));
+                            div.classList.add('selected-temp');
+                        }
+                        q.userAns = oIdx;
+                    };
+                    optsDiv.appendChild(div);
+                });
+                block.appendChild(optsDiv);
+                cont.appendChild(block);
+            });
+            document.getElementById('submit-btn').style.display = 'block';
+        }
+
+        function showOne() {
+            const q = state.questions[state.currentIdx];
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '<div class="question-text">'+q.q+'</div><div id="opts"></div>';
+            document.getElementById('q-counter').textContent = 'سؤال ' + (state.currentIdx+1) + ' من ' + state.questions.length;
+            q.opts.forEach((opt, i) => {
+                const div = document.createElement('div');
+                div.className = 'option-item'; div.textContent = opt;
+                div.onclick = () => {
+                    const optsDiv = document.getElementById('opts');
+                    if(optsDiv.classList.contains('locked')) return;
+                    optsDiv.classList.add('locked');
+                    if(i === q.ans) { div.classList.add('correct'); state.score++; }
+                    else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); state.mistakes.push({q:q.q, a:q.opts[q.ans]}); }
+                    document.getElementById('next-btn').style.display = 'block';
+                };
+                document.getElementById('opts').appendChild(div);
+            });
+        }
+
+        function nextQuestion() {
+            state.currentIdx++;
+            if(state.currentIdx < state.questions.length) { showOne(); document.getElementById('next-btn').style.display='none'; }
+            else showResult();
+        }
+
+        function handleFullSubmit() {
+            if(state.mode === 'exam') {
+                state.score = 0; state.mistakes = [];
+                state.questions.forEach(q => {
+                    if(q.userAns === q.ans) state.score++;
+                    else state.mistakes.push({q:q.q, a:q.opts[q.ans]});
+                });
+            }
+            showResult();
+        }
+
+        function showResult() {
+            document.getElementById('quiz-screen').classList.remove('active');
+            document.getElementById('result-screen').classList.add('active');
+            document.getElementById('res-msg').textContent = state.score + " / " + state.questions.length;
+            const report = document.getElementById('mistakes-report');
+            report.innerHTML = state.mistakes.map(m => '<div style="background:#FFF5F5; padding:10px; margin-bottom:10px; border-radius:8px; border-right:4px solid #F56565"><b>س:</b> '+m.q+'<br><span style="color:green"><b>الصح:</b> '+m.a+'</span></div>').join('');
+        }
+    </script>
+</body>
+</html>
