@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سلوك المستثمر</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+        :root { --primary-color: #5145BA; --success-color: #28a745; --error-color: #dc3545; --bg-color: #f4f4f9; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { background: var(--primary-color); display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .container { background: white; width: 100%; max-width: 570px; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; }
+        .container.active { display: block; }
+        h2 { color: var(--primary-color); margin-bottom: 20px; text-align: center; }
+        .setting-group { margin-bottom: 20px; }
+        .group-label { display: block; margin-bottom: 10px; font-weight: bold; font-size: 0.95rem; }
+        .grid-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .chip { padding: 10px; border: 2px solid #ddd; background: white; cursor: pointer; border-radius: 8px; transition: 0.3s; text-align: center; font-weight: 500;}
+        .chip.active { border-color: var(--primary-color); background: #EEF2FF; color: var(--primary-color); font-weight: 900; }
+        input { width: 100%; padding: 12px; border: 2px solid #EDF2F7; border-radius: 12px; font-size: 1rem; margin-top: 5px; outline: none; }
+        .max-hint { display: block; font-size: 0.8rem; color: #718096; margin-top: 5px; }
+        .start-btn { width: 100%; padding: 15px; background: var(--primary-color); color: white; border: none; border-radius: 15px; font-size: 1.1rem; font-weight: 700; cursor: pointer; margin-top: 20px; }
+        .question-block { margin-bottom: 25px; }
+        .question-text { font-size: 1.2rem; margin-bottom: 20px; color: #444; font-weight: bold; line-height: 1.4; }
+        .option-item { padding: 14px; border: 2px solid #EDF2F7; margin-bottom: 10px; border-radius: 12px; cursor: pointer; }
+        .option-item.correct { background: #C6F6D5; border-color: #48BB78; color: #22543D; }
+        .option-item.incorrect { background: #FED7D7; border-color: #F56565; color: #742A2A; }
+        .option-item.selected-temp { border-color: var(--primary-color); background: #EBF4FF; }
+        .locked { pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="setup-screen" class="container active">
+        <h2>سلوك المستثمر</h2>
+        <div class="setting-group">
+            <span class="group-label">اختر القسم:</span>
+            <div class="grid-options" id="category-selector">
+                <button class="chip active" data-value="all">المنهج كامل</button>
+                <button class="chip" data-value="dr1">اسئلة الدكتور يسر</button>
+                <button class="chip" data-value="drmf">اسئلة د محمد فاروق</button>
+
+            </div>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">نظام الأسئلة:</span>
+            <div class="chip-grid" id="order-selector">
+                <button class="chip active" data-value="fixed">ثابت (كل اسئلة القسم المختار)</button>
+                <button class="chip" data-value="random">ترتيب عشوائى (ادخل عدد الاسئلة)</button>
+            </div>
+        </div>
+        <div id="num-section" class="setting-group" style="display: none;">
+            <span class="group-label">العدد:</span>
+            <input type="number" id="num-input">
+            <span class="max-hint" id="max-label"></span>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">النمط:</span>
+            <div class="chip-grid" id="mode-combined">
+                <button class="chip active" data-value="exam_all">اختبار (كل الاسئلة فى ورقة واحدة)</button>
+                <button class="chip" data-value="study_one">مذاكرة (عرض سؤال بسؤال)</button>
+            </div>
+        </div>
+        <button class="start-btn" onclick="initQuiz()">ابدأ المراجعة</button>
+    </div>
+
+    <div id="quiz-screen" class="container">
+        <div id="quiz-content"></div>
+        <button id="submit-btn" class="start-btn" style="display:none" onclick="handleFullSubmit()">إنهاء</button>
+        <button id="next-btn" class="start-btn" style="display:none" onclick="nextQuestion()">التالي</button>
+        <p id="q-counter" style="text-align:center; margin-top:10px;"></p>
+    </div>
+
+    <div id="result-screen" class="container">
+        <h2 id="res-title">النتيجة</h2>
+        <p id="res-msg" style="text-align:center; font-size:1.5rem;"></p>
+        <div id="mistakes-report"></div>
+        <button class="start-btn" onclick="location.reload()">العودة</button>
+    </div>
+
+    <script>
+        const db = [{"cat":"dr1","q":"تختلف المؤسسات المالية عن المنشآت الصناعية في أن أصولها وخصومها ذات طبيعة مالية.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تعد مكاتب الاستشارات المالية ومؤسسات الرهن العقاري مؤسسات مصرفية مرخصة لقبول الودائع.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"تعتبر اتحادات الائتمان أصغر المؤسسات الودائعية حجماً وهي مؤسسات غير هادفة للربح.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تستثمر صناديق الاستثمار ذات الوحدات المغلقة في عدد غير محدود من الأوراق المالية.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"تحصل شركات الأوراق المالية على الفرق السعري (Spread) كعائد عندما تلعب دور الوساطة.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تسمى بيوت التصفية بدار المقاصة وتتولى تسوية الالتزامات بين المؤسسات المالية.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تتعرض المؤسسة المالية لخطر الإفلاس عندما تتجاوز القيمة الاسمية لأصولها القيمة السوقية لخصومها.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"يمكن القضاء كلياً على المخاطرة النظامية من خلال التنويع الجيد للمحفظة الاستثمارية.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"تُصنف مخاطرة أسعار الفائدة والتضخم ضمن المخاطر النظامية التي تصيب جميع الأصول المالية.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"ازداد الاهتمام العالمي بمصطلح محو الأمية المالية بشكل ملحوظ عقب الأزمة المالية عام 2009.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"أطلقت منظمة التعاون الاقتصادي والتنمية (OECD) أول مبادرة دولية لتحسين الثقافة المالية عام 2003.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يُعد النجاح الاستثماري حكراً على المستثمرين الحاصلين على تعليم أكاديمي في الاقتصاد وإدارة الأعمال.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"تشير الدراسات إلى أن الأفراد ذوي المعرفة المالية المرتفعة أقل مشاركة في سوق الأوراق المالية.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"يساهم محو الأمية المالية في تقريب الفجوة بين المخاطر المتوقعة والمخاطر الحقيقية للاستثمار.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يعد محو الأمية المالية علاجاً نهائياً يقضي تماماً على كافة التحيزات السلوكية للمستثمر.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"تفترض النظريات المالية التقليدية أن صناع القرار المالي يتصرفون بعقلانية ويمكن التنبؤ بسلوكهم.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"توفر صناديق تعقب المؤشر تنويعاً واسعاً وتكاليف إدارة منخفضة مقارنة بالصناديق العادية.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يضر تجاهل حقوق المساهمين بحق الأقلية في أولوية الاكتتاب في الأسهم الجديدة والرقابة.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يُعد إتقان حساب صافي القيمة الحالية (NPV) ومعدل العائد الداخلي (IRR) الحد الأدنى للمهارات الرياضية للمستثمر.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يعزز التثقيف المالي قدرة المستثمر على استغلال سلوك القطيع دون الانجراف العاطفي وراءه.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يُسهل محو الأمية المالية تحول الاقتصادات من الاعتماد على البنوك إلى الاعتماد على أسواق رأس المال.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تساعد مذكرات الاستثمار في تطوير فهم المستثمر للمخاطر عبر تسجيل المواقف وكيفية التصدي لها.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تعرف الحالات التي تثبت وجود انتهاكات لمبادئ نظرية كفاءة السوق في الأدبيات المالية بالتشوهات.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يُفسر أثر يناير في إطار نظرية الكفاءة بما يُعرف بأثر الجباية لتقليل الوعاء الضريبي نهاية العام.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يعني أثر تغير الشهر ارتفاع أسعار الأسهم في النصف الثاني من الشهر وانخفاضها في أول 15 يوماً.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"أثبت روبرت شيلر أن التقلبات في أسعار الأسهم تتطابق تماماً مع التغيرات في توزيعات الأرباح.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"تعد نظرية الكفاءة نظرية تفسيرية براغماتية بينما تعد المالية السلوكية نظرية معيارية.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"يُعد تجنب الندم أكثر التحيزات السلوكية شيوعاً بين المستثمرين يليه الإفراط في الثقة.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"يشير مفهوم الموجهات عند شيفرين إلى اختصار الوقت والجهد بالاعتماد على التجارب السابقة.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يُصبح التقليد المعلوماتي غير عقلاني عندما يتزايد عدد المقلدين ويتحول إلى شلال معلوماتي.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تتميز عملية التحكيم في المالية السلوكية بانعدام المخاطر وقدرتها الفورية على تصحيح الأسعار.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"ينشأ الخطر التنافسي للمحكمين عند اضطرارهم لتمديد عقود البيع على المكشوف قبل انفجار الفقاعة.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"قد يختار المحكمون الأذكياء اللحاق بالتيار وركوب الفقاعة السعرية مؤقتاً بدلاً من مواجهتها.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يُشير الحساب العقلي عند ثالر إلى دمج المستثمر لكافة أصوله كمحفظة موحدة.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"يُعرف ميل الأفراد لتبني النتائج المعلنة والادعاء بتوقعها مسبقاً بخطأ الارتداد أو الاستذكار.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تصنف مغالطة المقامر وتحيز الإتاحة ضمن تحيزات نظرية التوقع.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"يُشير سلوك القطيع إلى اعتماد المستثمر على المعلومات الخاصة وتجاهله لتصرفات الأغلبية.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"قد تساهم المؤسسات الاستثمارية في تفاقم عدم كفاءة السوق بسبب تقييم مديريها نسبياً مقارنة بأقرانهم.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يُعبر الكم الإدراكي الزائد عن قدرة المستثمر الفائقة على تحليل جميع المعلومات المتاحة بدقة.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"تحدث الفقاعات السوقية عندما تتجاوز أسعار الأصول قيمتها الجوهرية بشكل حاد بفعل المضاربات.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يُعزز أثر الالتزام استمرار المستثمر في مسار معين بمجرد بدئه فيه وتخصيص جهود له.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تعد صعوبة إدراك الخسائر نتيجة مباشرة للتعلق العاطفي وعناد المستثمر.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يستخدم رأس المال العامل الدائم لمواجهة الزيادات الموسمية والمشاريع المؤقتة في شركات المقاولات.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"يمثل رأس المال العامل نحو 60% من إجمالي موجودات مؤسسات البيع بالجملة والتجزئة.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تكتسب إدارة رأس المال العامل أهمية مضاعفة في الشركات الصغيرة لاعتمادها غالباً على استئجار الأصول الثابتة.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تؤدي المغالاة في الاستثمار في الأصول المتداولة إلى تعظيم معدل العائد على الاستثمار.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"تتميز الخصوم المتداولة كمصدر تمويل بانخفاض تكلفتها ومرونتها العالية مقارنة بالتمويل طويل الأجل.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يُقلل الاعتماد المفرط على الخصوم المتداولة من مخاطر العسر المالي للمنشأة.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"تؤول حصيلة عمليات البيع والشراء في السوق الثانوية (البورصة) مباشرة إلى خزينة الشركة المصدرة.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"يمنح السهم حامله صفة المالك في الشركة، بينما يمنح السند حامله صفة المقرض.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"تعد السندات الحكومية أعلى مخاطرة وأعلى عائداً من سندات الشركات الخاصة.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"يُحدد سعر الفائدة على سندات الخزانة الحكومية استناداً إلى معدل الفائدة الذي يحدده البنك المركزي.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"تعد الهيئة العامة للرقابة المالية الجهة المختصة بإلغاء العمليات في البورصة المصرية بعد انتهاء الجلسة.","opts":["صح","خطأ"],"ans":0},{"cat":"dr1","q":"يعتمد القبول الآلي للأوامر في نظام التداول بالبورصة المصرية على أولوية وقت تسجيل الأمر ثم السعر.","opts":["صح","خطأ"],"ans":1},{"cat":"dr1","q":"يمنح كل عميل في البورصة المصرية كوداً موحداً على مستوى البورصة وكوداً خاصاً بشركة السمسرة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"السوق الأولية هي سوق التداول بينما السوق الثانوية هي سوق الإصدار.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"يحق لحملة السندات الاطلاع على دفاتر وسجلات الشركة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"سوق النقد يتم فيه تداول أدوات مالية قصيرة الأجل نسبياً كأذون الخزانة بينما سوق رأس المال تتداول فيه أدوات مالية طويلة الأجل.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"شركات السمسرة عبارة عن وسطاء مؤهلين للعمل في سوق تداول الأوراق المالية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"بورصة الأوراق المالية هي سوق منظم يتم فيه تداول الأوراق المالية من خلال نظام تداول إلكتروني يتلقى أوامر البيع والشراء ويقوم بالمقابلة بينها على أساس السعر والكمية المحددة حسب كل أمر.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"سوق الإصدار هي السوق التي تصدر وتباع فيه الورقة المالية لأول مرة بينما سوق التداول هو السوق الذي يتم التعامل فيه على الورقة المالية بيعاً وشراءً بين المستثمرين.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"مؤشر EGX30 مؤشر لقياس أنشط 30 شركة من حيث حركة التداول.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"الاكتتاب العام طريقة من طرق الإصدار يخاطب فيها المصدر الجمهور العام.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يحصل حملة الأسهم العادية على فوائد ثابتة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"الاكتتاب الخاص قاصر فقط على كبار المساهمين.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"نشرة الاكتتاب القانونية هي أداة الإفصاح في حالة الاكتتاب العام.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يخاطب الاكتتاب المغلق حملة الأسهم الحاليين.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يعرف الاستثمار بأنه تضحية بالأموال الحالية في سبيل أموال مستقبلية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"الاستثمار المالي يعني تجميد الأموال في أصول مادية كالآلات والمعدات للحصول على عوائد مستقبلية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"يعتبر المستثمر المؤسسي بمثابة مؤسسة مالية تتولى تجميع وإدارة مدخرات الأفراد لتحقيق أهداف محددة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يمتلك المضاربون الهواة نفس الأدوات والمهارات التي يمتلكها المضاربون المحترفون للتفوق على أداء السوق.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"المتلاعبون بالأسعار هم فئة من المستثمرين تسعى للتحكم في السوق وتوجيهه بأسعار تختلف عن السعر العادل.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يهدف المستثمر الداخلي إلى السيطرة على الشركة وإدارتها ويكون هدف الربح لديه في المرتبة الأولى.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"المستثمر العادي يشتري الأوراق المالية للحصول على عائد جاري أو تحقيق أرباح في المدى القصير.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"يعتبر قرار شراء أو بيع الأوراق المالية قراراً سلبياً بينما الانتظار أو الترتيب يعد قراراً إيجابياً.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"تتحقق الأرباح الرأسمالية من خلال الفرق بين ثمن الشراء وثمن البيع عند ارتفاع سعر الورقة المالية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يحصل المستثمر على عائد الاستثمار من مصدرين هما الدخل والأرباح الرأسمالية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"الدخل هو العائد المتمثل في فوائد السندات أو توزيعات الأرباح بالنسبة للأسهم.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"ينقسم المستثمرون وفقاً للبعد الزمني لتحقيق النمو إلى مجموعتين في الأجل القصير والأجل الطويل.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"مخطط النمو الدائري هم أولئك الذين يسعون إلى تحقيق ربح سريع وتحمل مستوى عالٍ من المخاطرة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"لا يسعى مخطط النمو الديناميكي لتحقيق ربح سريع مع قدرة عالية على تحمل أقصى درجة من المخاطرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"ينقسم صغار المستثمرين في الأوراق المالية إلى مستثمر الدخل ومستثمر النمو.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"تتكون عملية الاستثمار في الأوراق المالية من أربع خطوات فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"تبدأ عملية الاستثمار في الأوراق المالية بمرحلة بناء المحفظة واختيار الأصول المباشرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"مرحلة تقييم أداء المحفظة الاستثمارية تتم لمرة واحدة فقط عند بداية تكوين المحفظة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"تساهم المعلومات الاستثمارية بشكل فعال في تخفيض درجة عدم التأكد المحيطة بالقرار الاستثماري.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"تعتبر النظرة الاقتصادية المستقبلية للمشروع ونوعية الإدارة من المعلومات ذات الأهمية الكبيرة للمستثمر.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"خاصية الملاءمة للمعلومات تعني أن تزيد قيمة المعلومات والعائد منها عن تكلفة الحصول عليها.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"المعلومات التاريخية التي تنشرها الشركات تعتبر كافية جداً لاتخاذ قرارات استثمارية دقيقة دون الحاجة لمعلومات مستقبلية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"يمثل سماسرة السوق أهم مصدر لحصول متخذ القرار الاستثماري على معلومات في الأسواق المتقدمة مثل السوق الأمريكي.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"زيادة كمية المعلومات الاستثمارية المتاحة للمستثمر تؤدي دائماً وبشكل مطلق إلى زيادة قدرته على الاستيعاب واتخاذ القرارات.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"عدم التماثل في المعلومات بين المتعاملين في السوق قد يدفع الأطراف غير المطلعة إلى الانسحاب من السوق لحماية أنفسهم.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"المستثمر العادي هو الذي يشتري الأوراق المالية بغرض الحصول على السيطرة الإدارية المطلقة على الشركة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"تشمل الدوافع الموضوعية للاستثمار متغيرات البيئة العامة مثل العوامل الاقتصادية والسياسية والتشريعية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"قابلية المعلومات للمقارنة تسمح للمستثمر بتقييم أداء المنشأة مقارنة بالمنشآت الأخرى المنافسة في السوق.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"الأرباح الرأسمالية تتحقق للمستثمر عندما يقوم ببيع الورقة المالية بسعر أقل من السعر الذي اشتراها به.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"كثرة الشائعات وتضارب المعلومات في السوق تجعل المستثمر يواجه صعوبة في تحديد المصادر الأكثر فاعلية للاعتماد عليها.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"تعرف عملية تجزئة المستثمرين إلى قطاعات فرعية متميزة بعملية تقسيم السوق.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يفترض مفهوم تقسيم السوق تطابق حاجات ورغبات جميع قطاعات العملاء.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"اقتصر مفهوم تقسيم السوق إلى قطاعات على السوق الاستهلاكي فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"لم تعد أسس تقسيم السوق قاصرة على الخصائص الديموغرافية وحدها.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"ينعكس سلوك المستثمر على السوق ككل مما يؤثر في النهاية على المستثمرين أنفسهم.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"معرفة خصائص ورغبات المستثمرين لا تمثل أهمية تذكر بالنسبة للشركات المصدرة للأوراق المالية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"زيادة درجة الولاء لدى المستثمر نحو أسهم الشركة تشجعه على التخلص منها وسرعة بيعها.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"ساعدت الدراسات السلوكية على ظهور فرع حديث نسبياً من التمويل يسمى التمويل السلوكي.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"المستثمر الذي لا يرغب في أي مخاطرة يقبل بأي عائد خالٍ من المخاطر.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"المستثمر المخاطر هو الذي يرفض تقبل المخاطر ويبحث عن الأمان الاستثماري بغض النظر عن العائد.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"عندما يكون المستثمر على درجة كبيرة من التفاؤل فإنه يزيد من حجم استثماراته في الأوراق المالية.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يؤدي الشعور بالتشاؤم لدى المستثمر إلى زيادة حجم استثماراته في الأوراق المالية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"يقصد بخاصية مركز التحكم إدراك الفرد للعلاقة بين سلوكه وما يرتبط به من نتائج في المواقف والأحداث التي يمر بها.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يتخذ المستثمر الرشيد من التنويع الاستثماري استراتيجية لتخفيض مخاطر الاستثمار غير المنتظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"المخاطر غير المنتظمة هي المخاطر المرتبطة بظروف منشأة ما أو ظروف الصناعة التي تنتمي إليها.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يؤدي تركيز محفظة الأوراق المالية في أوراق مالية تصدرها منشأة واحدة إلى تخفيض المخاطر غير المنتظمة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"يزداد الميل للتنويع الاستثماري كلما توافرت الموارد المالية اللازمة وانخفض حجم الاستثمار.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"يرتفع ميل المستثمر للتنويع الاستثماري كلما كان حاصلاً على مؤهل تعليمي عالٍ.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يكون الميل للتنويع الاستثماري لدى الموظفين أعلى منه عند رجال الأعمال.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"يختلف الميل للتنويع الاستثماري من مستثمر لآخر حسب خاصية السن.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"تعد خاصية الابتكار العنصر المميز للمستثمر النشيط.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"يوجد اتفاق تام بشأن تأثير عامل السن على دوافع وأهداف الاستثمار في الأوراق المالية.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"لا يميل المستثمر الصغير في السن عادةً إلى أن يكون أقل حذراً وأكثر تقبلاً للمخاطرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"يمتلك أغلب المستثمرين الوقت الكافي لدراسة وتحليل المراكز المالية للشركات لمعرفة مدى قوتها أو ضعفها.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"عادةً ما يتم اعتماد القوائم المالية للشركات المقيدة ومراجعتها بواسطة مكاتب محاسبين متخصصة.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"لا يتعين على الشركات القيام بتحليل القوائم المالية والتعرف على حجم المخاطر وتحليل ربحية السهم.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"تظهر المخاطر المالية في المنشآت التي تعتمد على درجة منخفضة من الرفع المالي.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"يتوقف سعر الورقة المالية في السوق على آلية العرض والطلب المصحوبة بمعلومات.","opts":["صح","خطأ"],"ans":0},{"cat":"drmf","q":"تتساوى الأهمية النسبية لجميع أنواع المخاطر في الأسواق المالية بغض النظر عن طبيعة الورقة المالية للمستثمر.","opts":["صح","خطأ"],"ans":1},{"cat":"drmf","q":"تعد الاعتبارات الأخلاقية من المحددات الأساسية المكونة للصورة الذهنية للمنشأة.","opts":["صح","خطأ"],"ans":0}];
+        let state = { category: "all", order: "fixed", mode: "exam", view: "all", questions: [], score: 0, currentIdx: 0, mistakes: [] };
+
+        function updateMaxHint() {
+            const pool = (state.category === 'all') ? db : db.filter(q => q.cat === state.category);
+            document.getElementById('max-label').textContent = "المتاح: " + pool.length;
+            document.getElementById('num-input').max = pool.length;
+            document.getElementById('num-input').value = pool.length;
+        }
+
+        document.querySelectorAll('.chip').forEach(btn => {
+            btn.onclick = function() {
+                this.parentElement.querySelector('.active').classList.remove('active');
+                this.classList.add('active');
+                const val = this.dataset.value;
+                const pid = this.parentElement.id;
+                if(pid === 'category-selector') { state.category = val; updateMaxHint(); }
+                if(pid === 'order-selector') { 
+                    state.order = val; 
+                    document.getElementById('num-section').style.display = (val === 'random') ? 'block' : 'none';
+                    updateMaxHint();
+                }
+                if(pid === 'mode-combined') {
+                    state.mode = val.includes('exam') ? 'exam' : 'study';
+                    state.view = val.includes('all') ? 'all' : 'one';
+                }
+            };
+        });
+        updateMaxHint();
+
+        function initQuiz() {
+            let pool = (state.category === 'all') ? [...db] : db.filter(q => q.cat === state.category);
+            let num = (state.order === 'fixed') ? pool.length : (parseInt(document.getElementById('num-input').value) || pool.length);
+            if(state.order === 'random') pool.sort(() => Math.random() - 0.5);
+            state.questions = pool.slice(0, num);
+            document.getElementById('setup-screen').classList.remove('active');
+            document.getElementById('quiz-screen').classList.add('active');
+            if(state.view === 'all') renderAll(); else showOne();
+        }
+
+        function renderAll() {
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '';
+            state.questions.forEach((q, idx) => {
+                const block = document.createElement('div');
+                block.className = 'question-block';
+                block.innerHTML = '<div class="question-text">'+(idx+1)+'. '+q.q+'</div>';
+                const optsDiv = document.createElement('div');
+                q.opts.forEach((opt, oIdx) => {
+                    const div = document.createElement('div');
+                    div.className = 'option-item'; div.textContent = opt;
+                    div.onclick = () => {
+                        if(optsDiv.classList.contains('locked')) return;
+                        if(state.mode === 'study') {
+                            optsDiv.classList.add('locked');
+                            if(oIdx === q.ans) div.classList.add('correct');
+                            else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); }
+                        } else {
+                            optsDiv.querySelectorAll('.option-item').forEach(s => s.classList.remove('selected-temp'));
+                            div.classList.add('selected-temp');
+                        }
+                        q.userAns = oIdx;
+                    };
+                    optsDiv.appendChild(div);
+                });
+                block.appendChild(optsDiv);
+                cont.appendChild(block);
+            });
+            document.getElementById('submit-btn').style.display = 'block';
+        }
+
+        function showOne() {
+            const q = state.questions[state.currentIdx];
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '<div class="question-text">'+q.q+'</div><div id="opts"></div>';
+            document.getElementById('q-counter').textContent = 'سؤال ' + (state.currentIdx+1) + ' من ' + state.questions.length;
+            q.opts.forEach((opt, i) => {
+                const div = document.createElement('div');
+                div.className = 'option-item'; div.textContent = opt;
+                div.onclick = () => {
+                    const optsDiv = document.getElementById('opts');
+                    if(optsDiv.classList.contains('locked')) return;
+                    optsDiv.classList.add('locked');
+                    if(i === q.ans) { div.classList.add('correct'); state.score++; }
+                    else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); state.mistakes.push({q:q.q, a:q.opts[q.ans]}); }
+                    document.getElementById('next-btn').style.display = 'block';
+                };
+                document.getElementById('opts').appendChild(div);
+            });
+        }
+
+        function nextQuestion() {
+            state.currentIdx++;
+            if(state.currentIdx < state.questions.length) { showOne(); document.getElementById('next-btn').style.display='none'; }
+            else showResult();
+        }
+
+        function handleFullSubmit() {
+            if(state.mode === 'exam') {
+                state.score = 0; state.mistakes = [];
+                state.questions.forEach(q => {
+                    if(q.userAns === q.ans) state.score++;
+                    else state.mistakes.push({q:q.q, a:q.opts[q.ans]});
+                });
+            }
+            showResult();
+        }
+
+        function showResult() {
+            document.getElementById('quiz-screen').classList.remove('active');
+            document.getElementById('result-screen').classList.add('active');
+            document.getElementById('res-msg').textContent = state.score + " / " + state.questions.length;
+            const report = document.getElementById('mistakes-report');
+            report.innerHTML = state.mistakes.map(m => '<div style="background:#FFF5F5; padding:10px; margin-bottom:10px; border-radius:8px; border-right:4px solid #F56565"><b>س:</b> '+m.q+'<br><span style="color:green"><b>الصح:</b> '+m.a+'</span></div>').join('');
+        }
+    </script>
+</body>
+</html>
