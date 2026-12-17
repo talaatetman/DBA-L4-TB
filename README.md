@@ -1,2 +1,6 @@
 # DBA-L4-TB
-https://talaatetman.github.io/DBA-L4-TB/
+بنك الاسئلة الالكترونى
+https://talaatetman.github.io/DBA-L4-TB
+
+بنك الاسئلة الصوتى
+https://talaatetman.github.io/DBA-L4-TB/VOICE-TB.html
