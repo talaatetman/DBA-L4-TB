@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الطرق الحديثة فى نظم التعويضات</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+        :root { --primary-color: #5145BA; --success-color: #28a745; --error-color: #dc3545; --bg-color: #f4f4f9; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { background: var(--primary-color); display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .container { background: white; width: 100%; max-width: 570px; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; }
+        .container.active { display: block; }
+        h2 { color: var(--primary-color); margin-bottom: 20px; text-align: center; }
+        .setting-group { margin-bottom: 20px; }
+        .group-label { display: block; margin-bottom: 10px; font-weight: bold; font-size: 0.95rem; }
+        .grid-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .chip { padding: 10px; border: 2px solid #ddd; background: white; cursor: pointer; border-radius: 8px; transition: 0.3s; text-align: center; font-weight: 500;}
+        .chip.active { border-color: var(--primary-color); background: #EEF2FF; color: var(--primary-color); font-weight: 900; }
+        input { width: 100%; padding: 12px; border: 2px solid #EDF2F7; border-radius: 12px; font-size: 1rem; margin-top: 5px; outline: none; }
+        .max-hint { display: block; font-size: 0.8rem; color: #718096; margin-top: 5px; }
+        .start-btn { width: 100%; padding: 15px; background: var(--primary-color); color: white; border: none; border-radius: 15px; font-size: 1.1rem; font-weight: 700; cursor: pointer; margin-top: 20px; }
+        .question-block { margin-bottom: 25px; }
+        .question-text { font-size: 1.2rem; margin-bottom: 20px; color: #444; font-weight: bold; line-height: 1.4; }
+        .option-item { padding: 14px; border: 2px solid #EDF2F7; margin-bottom: 10px; border-radius: 12px; cursor: pointer; }
+        .option-item.correct { background: #C6F6D5; border-color: #48BB78; color: #22543D; }
+        .option-item.incorrect { background: #FED7D7; border-color: #F56565; color: #742A2A; }
+        .option-item.selected-temp { border-color: var(--primary-color); background: #EBF4FF; }
+        .locked { pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="setup-screen" class="container active">
+        <h2>الطرق الحديثة فى نظم التعويضات</h2>
+        <div class="setting-group">
+            <span class="group-label">اختر القسم:</span>
+            <div class="grid-options" id="category-selector">
+                <button class="chip active" data-value="all">المنهج كامل</button>
+                <button class="chip" data-value="drs">اسئلة د سامح</button>
+                <button class="chip" data-value="drm">اسئلة د مى</button>
+
+            </div>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">نظام الأسئلة:</span>
+            <div class="chip-grid" id="order-selector">
+                <button class="chip active" data-value="fixed">ثابت (كل اسئلة القسم المختار)</button>
+                <button class="chip" data-value="random">ترتيب عشوائى (ادخل عدد الاسئلة)</button>
+            </div>
+        </div>
+        <div id="num-section" class="setting-group" style="display: none;">
+            <span class="group-label">العدد:</span>
+            <input type="number" id="num-input">
+            <span class="max-hint" id="max-label"></span>
+        </div>
+        <div class="setting-group">
+            <span class="group-label">النمط:</span>
+            <div class="chip-grid" id="mode-combined">
+                <button class="chip active" data-value="exam_all">اختبار (كل الاسئلة فى ورقة واحدة)</button>
+                <button class="chip" data-value="study_one">مذاكرة (عرض سؤال بسؤال)</button>
+            </div>
+        </div>
+        <button class="start-btn" onclick="initQuiz()">ابدأ المراجعة</button>
+    </div>
+
+    <div id="quiz-screen" class="container">
+        <div id="quiz-content"></div>
+        <button id="submit-btn" class="start-btn" style="display:none" onclick="handleFullSubmit()">إنهاء</button>
+        <button id="next-btn" class="start-btn" style="display:none" onclick="nextQuestion()">التالي</button>
+        <p id="q-counter" style="text-align:center; margin-top:10px;"></p>
+    </div>
+
+    <div id="result-screen" class="container">
+        <h2 id="res-title">النتيجة</h2>
+        <p id="res-msg" style="text-align:center; font-size:1.5rem;"></p>
+        <div id="mistakes-report"></div>
+        <button class="start-btn" onclick="location.reload()">العودة</button>
+    </div>
+
+    <script>
+        const db = [{"cat":"drs","q":"بدأ مفهوم التعويضات بصورة تقليدية ينظر إلى الأجور باعتبارها تكلفة من تكاليف التشغيل والإنتاج.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تعد الإجازات مدفوعة الأجر والتأمين الصحي من أبرز صور المزايا التي توفرها المنظمة للعاملين.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تقتصر التعويضات على العوائد المالية المباشرة فقط التي يحصل عليها العامل مقابل جهده.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تؤثر إدراكات العاملين بشأن العدالة والشفافية في مدى تقبلهم ونجاح نظام التعويضات.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"ارتفاع الطلب على تخصصات معينة مع قلة المعروض منها يؤدي غالبًا إلى انخفاض مستويات الأجور.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تقوم الإدارة المالية بتحليل الأثر المالي لأي زيادات أو تعديلات مقترحة في الرواتب والمزايا قبل اعتمادها.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تهدف التعويضات غير المباشرة إلى توفير قدر أكبر من الأمان والاستقرار الوظيفي وتحسين رفاهية العامل.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تهدف نظم التعويضات إلى تحقيق العدالة الداخلية فقط دون النظر إلى مستويات الأجور في المنظمات المنافسة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تعد عمولات المبيعات والمشاركة في الأرباح من أشكال التعويضات غير المباشرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تؤثر معدلات التضخم وارتفاع تكلفة المعيشة في القوة الشرائية للأجور مما يضغط على المنظمات لمراجعة الرواتب.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يسهم الدفع مقابل الأداء في تحقيق قدر أكبر من المرونة في تكلفة التعويضات وربطها بالنتائج المحققة.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يأخذ الأجر المتغير صورًا متعددة مثل الحوافز والعمولات والمكافآت والمشاركة في الأرباح.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يقتصر تطبيق الدفع مقابل الأداء على مستوى الفرد فقط ولا يشمل الفرق أو المنظمة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"يهدف الدفع مقابل الأداء إلى المساواة التامة بين العامل مرتفع الأداء ومنخفض الأداء في العوائد المتغيرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"يتحدد الأجر الثابت وفق عوامل مثل قيمة الوظيفة، الدرجة الوظيفية، الخبرة المؤهلات، ومستويات الأجور في السوق.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تتطلب مكافآت فرق العمل قواعد واضحة لتحديد نصيب كل عضو لتقليل الشعور بعدم العدالة داخل الفريق.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"ينصح بمنح مكافآت الإنجاز والتميز بصورة روتينية لتعزيز استمراريتها.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"من شروط النجاح أن تكون مؤشرات الأداء مرتبطة بالأهداف الحقيقية للمنظمة وليس بمجرد نتائج سهلة القياس.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يتطلب نجاح النظام مراجعته دوريًا وتكامله مع ممارسات الموارد البشرية الأخرى مثل التدريب والترقية وتقييم الأداء.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"ينبغي أن تركز حوافز المبيعات على حجم المبيعات فقط دون النظر لجودة المبيعات أو رضا العملاء أو التحصيل.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تختلف المزايا الوظيفية من منظمة لأخرى حسب طبيعة النشاط والقدرة المالية والأنظمة القانونية وسياسات الموارد البشرية.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تعد بدلات السكن والنقل وبرامج التأمين الصحي الإضافي من صور المزايا الاختيارية التي تقدمها المنظمة بمبادرة منها.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تعد الإجازات المدفوعة من التعويضات غير المباشرة وتساعد على تحقيق التوازن بين العمل والحياة الشخصية وتقليل الإجهاد.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تعني العدالة الفردية مساواة جميع شاغلي الوظيفة نفسها في الأجر بغض النظر عن الأداء والخبرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"لا تؤثر طريقة إبلاغ العامل بقرار التعويض في تقبله له ما دامت الإجراءات صحيحة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تركز العدالة التوزيعية على النتائج النهائية التي يحصل عليها العامل مقارنة بجهده ومساهمته وزملائه.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تعد برامج التقاعد جزءًا مهما من حزمة التعويضات طويلة الأجل وتوفر دخلا للعامل بعد انتهاء حياته الوظيفية.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تزداد فاعلية المزايا الاختيارية عندما تكون موحدة لجميع العاملين بغض النظر عن احتياجاتهم الفعلية.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تعد العدالة والشفافية من الأسس الرئيسة لنجاح نظم التعويضات وتقليل النزاعات والشكاوى.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تهدف المزايا الإلزامية إلى توفير حد أدنى من الحماية الاقتصادية والاجتماعية للعاملين وفق التشريعات.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يتطلب التحول إلى الإدارة الإلكترونية للتعويضات مجرد تحويل النماذج الورقية إلى رقمية دون الحاجة لإعادة تصميم الإجراءات.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تتيح منصات إدارة التعويضات والمزايا للمنظمة تحقيق رؤية شاملة لإجمالي تكلفة التعويضات ومقارنة الأجور بين الوظائف.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تعتمد جودة تحليلات التعويضات وقدرتها على التنبؤ بالتكاليف وقياس العدالة على دقة البيانات وتحديثها.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تقتصر أهمية أتمتة الرواتب على المنظمات الصغيرة فقط ولا تناسب المنظمات الكبيرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"يساعد ربط جزء من المكافآت بأداء الفريق في الفرق الافتراضية على تعزيز التعاون وتبادل المعرفة بين الأعضاء.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"لا تحتاج البدلات المرتبطة بالمهارات النادرة إلى مراجعة دورية لأن المهارة النادرة تظل نادرة إلى الأبد.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تتطلب إدارة التعويضات في الفرق الافتراضية شفافية أكبر في قرارات الأجور بسبب اختلاف الثقافات والظروف الاقتصادية.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يساعد التحول الرقمي على نقل إدارة التعويضات من وظيفة تنفيذية إلى وظيفة تعتمد أكثر على التحليل والبيانات.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تعد قواعد بيانات الأجور بيانات عامة لا تحتاج إلى مستويات مرتفعة من الحماية.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تساعد قواعد بيانات الأجور في حفظ تاريخ التغيرات التي طرأت على رواتب العاملين واكتشاف الفروق غير المبررة.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تهدف تجربة سنغافورة إلى الجمع بين الأجر الثابت والمتغير وربط جزء من التعويض بالأداء والإنتاجية والمهارات.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"يقتصر تحليل بيانات الأجور في التجربة الأسترالية على الأجر الأساسي فقط دون المزايا والمكافآت.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"يلزم نظام شفافية الأجور بتوفير معلومات عن الراتب أو نطاقه خلال مراحل التوظيف.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"وجود هياكل أجور منظمة واتفاقيات جماعية يغني تمامًا عن تحليل بيانات فجوات الأجور بين الجنسين.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"من أبرز نتائج التجربة السنغافورية زيادة الحاجة إلى تسريح العمالة عند مواجهة الأزمات الاقتصادية.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تعتمد المؤسسات في تحديد القيمة النسبية للوظائف على تحليل الوظائف وإعداد الأوصاف الوظيفية.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"شهدت اليابان تحولا تدريجيًا من الأجر القائم على الأقدمية إلى نظم أكثر اعتمادًا على الوظيفة والمسؤوليات والمهارات والجدارات.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"تمنح المكافآت المرتبطة بالأداء في المملكة المتحدة عبر دمجها دائمًا في الراتب الأساسي.","opts":["صح","خطأ"],"ans":1},{"cat":"drs","q":"تعتمد التحليلات الأسترالية على مؤشرات إحصائية متعددة مثل المتوسط والوسيط وتوزيع العاملين على شرائح الدخل.","opts":["صح","خطأ"],"ans":0},{"cat":"drs","q":"لا يوجد حد أدنى لميزانية الاختيار الفردي في النظام الهولندي.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يُعد العنصر البشري في الفكر الإداري الحديث أقل أهمية من المستلزمات المادية كالمباني والتجهيزات الرأسمالية.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يلعب مدير إدارة الموارد البشرية دورًا تنفيذيًا فقط يقتصر على إصدار الأوامر داخل إدارته.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"ارتفاع المعروض من العمالة في السوق المحلي يؤدي عادةً إلى انخفاض أجور العاملين.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"عندما تعمل المنظمة في البيئة العالمية تتعامل مع حكومات وقوانين وبيئات ثقافية وضريبية متنوعة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تعرف إدارة الموارد البشرية بأنها سلسلة من القرارات المتكاملة التي تعكس علاقات التوظيف وتؤدي إلى كفاءة العاملين والمنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"أحد أهداف إدارة الموارد البشرية بالمنظمة تخفيض تكلفة الإنتاج مع عدم الإضرار بالجودة وزيادة النصيب السوقي.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"أحد أهداف العاملين بالمنظمة الحصول على أجور تنافسية ودعم صحي واجتماعي للفرد والعائلة وتوفير جودة الحياة الوظيفية.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"في حالة بناء فريق عمل إنتاجي يُعد دفع الأجور على أساس فردي لكل عامل أفضل من الدفع على أساس جماعية أو فريق العمل.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تعتمد استدامة المنظمات ونجاحها على تحقيق التوازن بين الجوانب التشغيلية والجوانب الإنسانية.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"قد تتكامل الكفاءة والمساواة أحيانًا وقد يتنافران ويحدث بينهما صراع في أوقات أخرى.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"في بعض المنظمات غير الصناعية مثل البنوك والمدارس تمثل نفقات العمل الإجمالية أكثر من ٥٠٪ من نفقات التشغيل.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"في قرارات الموارد البشرية غالبًا ما تطبق اختبارات التكلفة والعائد بدقة وتكون بيانات برامج الأجور متاحة دائمًا بوضوح.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"خلال نظام الورش الصناعية في الثورة الصناعية حظي العامل الإنساني بدعم كامل وأمان وظيفي وحرية كبيرة.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"بنهاية الحرب العالمية الثانية أدار معظم أصحاب الأعمال علاقات التوظيف عبر قسم علاقات العمل وقسم إدارة الأفراد.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يُعد مديرو الإدارات الأخرى مثل مدير الانتاج والتسويق بمثابة عملاء وزبائن لأخصائي الموارد البشرية في المنظمة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يُعد الدور الدفاعي للموارد البشرية هو الدور الأكثر وضوحًا وتواجدًا في معظم المنظمات مقارنة بالدور الخدمي.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تتمثل الأدوار الثلاثة لأخصائي الموارد البشرية في الدور الخدمي ودور المدافع ودور المشارك في العمل.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"من المساوئ المترتبة على عدم تحقيق العدالة في المنظمة الغياب وانخفاض الدافعية ونقص الاهتمام بالجودة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تقتصر فئة أصحاب المنافع في قرارات الموارد البشرية على الموظفين والمديرين فقط.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يُعد تقييم النتائج بمثابة تغذية مرتدة تقيس مدى النجاح في الممارسات والتصرفات.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تعد التكنولوجيا المستخدمة والثقافة والموقف المالي من أمثلة الظروف الخارجية التي تحيط بالمنظمة.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تساعد مرحلة تحديد الأهداف في تقليل التناقض بين الظروف المرغوبة والظروف الفعلية أو المحتملة في المستقبل.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"في نشاط التوظيف يُفضّل التنافس الفردي الحاد بين زملاء العمل على العمل الجماعي والتنسيق داخل فرق العمل.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يركز نشاط التطوير على التحول من التدريب المحدود إلى التعلم المستمر واكتساب المهارات المتنوعة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يركز نشاط التعويض في المناهج الحديثة على التحول من الأجور فقط إلى إجمالي تكلفة العمل والأداء والعدالة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تشكل الحوافز والمكافآت والأجور غير المباشرة في بعض الأحيان حوالي ٥٠ - ٦٠٪ من إجمالي الأجور التي يحصل عليها العامل.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تقتصر الحوافز والمكافآت على الجوانب النقدية المباشرة ولا تشمل الإجازات مدفوعة الأجر أو التأمين الصحي والاجتماعي.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يؤدي دمج الأفراد ومشاركتهم في الأرباح وإمدادهم بمعلومات الأداء المالي للمنظمة مع وجود الأجور غير المباشرة إلى تخفيض معدلات الغياب ودوران العمل.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يعتمد نظام الحوافز في ربط التعويضات بالأداء على الأقدمية وساعات العمل بدلاً من مكافأة الأداء.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"ترتبط الحوافز الفردية بما يُعرف بالفروق الفردية حيث يختلف الأفراد في سلوكياتهم واستجاباتهم للمثيرات الخارجية.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تمنح الحوافز الجماعية لأعضاء فريق العمل إذا زاد أداؤهم عن معيار الإنتاج المحدد وتكافئ السلوك الجماعي للفريق وليس السلوك الفردي.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تشير الفروق الفردية إلى تشابه الأفراد في شخصياتهم وقدراتهم وقيمهم وحاجاتهم عند منحهم الحوافز.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يرتبط الأجر المرتبط بالجدارة بالأداء الفردي للعامل.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تهدف العلاوات السنوية إلى التحفيز في الأجل الطويل وترتبط بربحية المنظمة.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تقتصر الحوافز غير المالية على الإجازات ولا تشمل شهادات التقدير أو خدمات مثل الكافيتريا والرعاية الطبية والتأمينية.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تمنح البدلات الدولية من الشركات الدولية لكبار العاملين والمديرين وخاصة المغتربين مثل بدلات الاغتراب والمعيشة والنقل والسفر والإقامة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تمنح نظم التعويض المرتبطة بالمهارة أو المعرفة أجورًا عالية ومتميزة للعاملين والخبراء أصحاب المهارات والقدرات الخاصة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يؤدي نظام الأجر بالقطعة دائماً إلى زيادة الإنتاجية ولا يواجه صعوبة في قياس مساهمة الفرد في بعض الوظائف.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"يحصل العامل على أجر الفترة الزمنية المعيارية كاملة إذا أنجز العمل في وقت أقل.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تستخدم منحنيات النضج في التحفيز عند الوصول إلى قمة معدل الأجور في بعض الوظائف.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"لا تترتب أي مشكلات على زيادات الأجور المرتبطة بالجدارة حتى لو كانت مقاييس الأداء غير عادلة.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تركز نظم الدفع على أساس المهارة والمعرفة على ما يستطيع الفرد أداءه وليس فقط على ما يؤديه حالياً.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"لا يترتب على تركيز بعض الشركات على الحوافز قصيرة الأجل للمديرين أي مساوئ أو آثار سلبية.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تعتمد نظم الحوافز الموزونة على منح العلاوات للمديرين بناءً على نقاط أو أوزان ترجيحية لعوامل متعددة.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"لا تحتاج الحوافز الدولية إلى مراعاة اختلاف تكاليف المعيشة وصعوبة الحياة بين الدول والمجتمعات المختلفة.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تتمثل جوانب خطط المشاركة في الأرباح والمكاسب في أربعة جوانب.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"في خطط المشاركة في الإنتاج يحصل فريق العمل على العلاوات الإضافية سواء تحقق الهدف الإنتاجي أو لم يتحقق.","opts":["صح","خطأ"],"ans":1},{"cat":"drm","q":"تقوم خطة سكانلون على تخفيض العاملين للتكاليف ثم مشاركتهم في التكاليف التي تم تخفيضها في شكل علاوات.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"يرى إدوارد ديسي أن المكافآت قد تهدم الهدف الأسمى من الحوافز وهو أن يتم العمل بطواعية وحماس لا تحت وطأة الضغط والقهر والقلق والتوتر.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"من مقومات نجاح نظم الحوافز ربطها باستراتيجيات المنظمة والتأكيد على الارتباط المباشر بين المجهود والحافز.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"في نموذج فندق باريس ترتبط معايير خطط الحوافز برضا العملاء ومتوسط مدة الإقامة ومعدل تردد العملاء.","opts":["صح","خطأ"],"ans":0},{"cat":"drm","q":"تناسب الخطط المرنة للحوافز والعوائد الإضافية فئات متنوعة مثل العمل الدائم والمؤقت والعمالة الفنية والإدارية والمديرين.","opts":["صح","خطأ"],"ans":0}];
+        let state = { category: "all", order: "fixed", mode: "exam", view: "all", questions: [], score: 0, currentIdx: 0, mistakes: [] };
+
+        function updateMaxHint() {
+            const pool = (state.category === 'all') ? db : db.filter(q => q.cat === state.category);
+            document.getElementById('max-label').textContent = "المتاح: " + pool.length;
+            document.getElementById('num-input').max = pool.length;
+            document.getElementById('num-input').value = pool.length;
+        }
+
+        document.querySelectorAll('.chip').forEach(btn => {
+            btn.onclick = function() {
+                this.parentElement.querySelector('.active').classList.remove('active');
+                this.classList.add('active');
+                const val = this.dataset.value;
+                const pid = this.parentElement.id;
+                if(pid === 'category-selector') { state.category = val; updateMaxHint(); }
+                if(pid === 'order-selector') { 
+                    state.order = val; 
+                    document.getElementById('num-section').style.display = (val === 'random') ? 'block' : 'none';
+                    updateMaxHint();
+                }
+                if(pid === 'mode-combined') {
+                    state.mode = val.includes('exam') ? 'exam' : 'study';
+                    state.view = val.includes('all') ? 'all' : 'one';
+                }
+            };
+        });
+        updateMaxHint();
+
+        function initQuiz() {
+            let pool = (state.category === 'all') ? [...db] : db.filter(q => q.cat === state.category);
+            let num = (state.order === 'fixed') ? pool.length : (parseInt(document.getElementById('num-input').value) || pool.length);
+            if(state.order === 'random') pool.sort(() => Math.random() - 0.5);
+            state.questions = pool.slice(0, num);
+            document.getElementById('setup-screen').classList.remove('active');
+            document.getElementById('quiz-screen').classList.add('active');
+            if(state.view === 'all') renderAll(); else showOne();
+        }
+
+        function renderAll() {
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '';
+            state.questions.forEach((q, idx) => {
+                const block = document.createElement('div');
+                block.className = 'question-block';
+                block.innerHTML = '<div class="question-text">'+(idx+1)+'. '+q.q+'</div>';
+                const optsDiv = document.createElement('div');
+                q.opts.forEach((opt, oIdx) => {
+                    const div = document.createElement('div');
+                    div.className = 'option-item'; div.textContent = opt;
+                    div.onclick = () => {
+                        if(optsDiv.classList.contains('locked')) return;
+                        if(state.mode === 'study') {
+                            optsDiv.classList.add('locked');
+                            if(oIdx === q.ans) div.classList.add('correct');
+                            else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); }
+                        } else {
+                            optsDiv.querySelectorAll('.option-item').forEach(s => s.classList.remove('selected-temp'));
+                            div.classList.add('selected-temp');
+                        }
+                        q.userAns = oIdx;
+                    };
+                    optsDiv.appendChild(div);
+                });
+                block.appendChild(optsDiv);
+                cont.appendChild(block);
+            });
+            document.getElementById('submit-btn').style.display = 'block';
+        }
+
+        function showOne() {
+            const q = state.questions[state.currentIdx];
+            const cont = document.getElementById('quiz-content');
+            cont.innerHTML = '<div class="question-text">'+q.q+'</div><div id="opts"></div>';
+            document.getElementById('q-counter').textContent = 'سؤال ' + (state.currentIdx+1) + ' من ' + state.questions.length;
+            q.opts.forEach((opt, i) => {
+                const div = document.createElement('div');
+                div.className = 'option-item'; div.textContent = opt;
+                div.onclick = () => {
+                    const optsDiv = document.getElementById('opts');
+                    if(optsDiv.classList.contains('locked')) return;
+                    optsDiv.classList.add('locked');
+                    if(i === q.ans) { div.classList.add('correct'); state.score++; }
+                    else { div.classList.add('incorrect'); optsDiv.children[q.ans].classList.add('correct'); state.mistakes.push({q:q.q, a:q.opts[q.ans]}); }
+                    document.getElementById('next-btn').style.display = 'block';
+                };
+                document.getElementById('opts').appendChild(div);
+            });
+        }
+
+        function nextQuestion() {
+            state.currentIdx++;
+            if(state.currentIdx < state.questions.length) { showOne(); document.getElementById('next-btn').style.display='none'; }
+            else showResult();
+        }
+
+        function handleFullSubmit() {
+            if(state.mode === 'exam') {
+                state.score = 0; state.mistakes = [];
+                state.questions.forEach(q => {
+                    if(q.userAns === q.ans) state.score++;
+                    else state.mistakes.push({q:q.q, a:q.opts[q.ans]});
+                });
+            }
+            showResult();
+        }
+
+        function showResult() {
+            document.getElementById('quiz-screen').classList.remove('active');
+            document.getElementById('result-screen').classList.add('active');
+            document.getElementById('res-msg').textContent = state.score + " / " + state.questions.length;
+            const report = document.getElementById('mistakes-report');
+            report.innerHTML = state.mistakes.map(m => '<div style="background:#FFF5F5; padding:10px; margin-bottom:10px; border-radius:8px; border-right:4px solid #F56565"><b>س:</b> '+m.q+'<br><span style="color:green"><b>الصح:</b> '+m.a+'</span></div>').join('');
+        }
+    </script>
+</body>
+</html>
